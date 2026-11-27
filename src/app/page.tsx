@@ -65,7 +65,7 @@ const FEATURE_CARDS = [
     index: '04 / DIAGNOSTICS',
     title: 'Bangla L1 Blindspot Radar',
     description:
-      'Pinpoints zero-article omissions, locative "-এ / -তে" preposition drift, /f/-/v/-/z/ confusion, and 35 WPM typing targets.',
+      'Pinpoints zero-article omissions, locative "-এ / -তে" preposition drift, F, V & Z sound confusion, and 35 WPM typing targets.',
     href: '/dashboard',
     cta: 'Open Radar',
     icon: Radar,
@@ -89,8 +89,8 @@ const BLINDSPOT_ROWS = [
   },
   {
     code: 'L1-PHO',
-    pattern: 'Fricative & bilabial parity (/f/, /v/, /z/)',
-    example: '"ferry" vs "very" acoustic discrimination drill',
+    pattern: 'F, V & Z consonant clarity',
+    example: '"ferry" vs "very" & "zero" sound drill',
     impact: 'Listening P1',
     severity: 'info' as const,
   },

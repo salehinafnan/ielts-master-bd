@@ -813,7 +813,7 @@ function Wt2ExaminerVisionAndClicheLab() {
   );
 }
 
-/* 6. S-1 LAB: Phonetic Mirror (/f/, /v/, /z/) & Browser Voice Recorder */
+/* 6. S-1 LAB: Pronunciation Sound Mirror (F, V, Z) & Browser Voice Recorder */
 function S1PhoneticMirrorAndAreaLab() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -822,22 +822,22 @@ function S1PhoneticMirrorAndAreaLab() {
 
   const drills = [
     {
-      phoneme: '/f/ vs /pʰ/',
-      trap: 'Pripar a kopee for myutta friend',
+      phoneme: 'F Sound (vs "P" / ফ)',
+      trap: 'I pripar a kup of kopee with my klose prends.',
       model: 'I prefer a cup of coffee with my close friends.',
       articulation: 'Rest upper front teeth gently on lower lip; blow air continuously.',
     },
     {
-      phoneme: '/v/ vs /bʱ/',
-      trap: 'I am bhery fond of trabeling to barious places',
+      phoneme: 'V Sound (vs "BH" / ভ)',
+      trap: 'I am bhery fond of trabeling to barious bibrant cities.',
       model: 'I am very fond of traveling to various vibrant cities.',
       articulation: 'Upper teeth on lower lip + vocal cord vibration.',
     },
     {
-      phoneme: '/z/ vs /dʒ/',
-      trap: 'The rejult of the reajon is jero',
-      model: 'The positive result of this decision is easy to observe.',
-      articulation: 'Tongue tip buzzing behind upper teeth like a bee.',
+      phoneme: 'Z Sound (vs "J" / জ)',
+      trap: 'The rejult of that reajon is jero.',
+      model: 'The result of that reason is zero.',
+      articulation: 'Tongue tip buzzing gently behind upper teeth.',
     },
   ];
 

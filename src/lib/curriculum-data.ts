@@ -250,7 +250,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         {
           title: '1. Calibrate Equipment Instantly (0:00–1:00)',
           detail:
-            'Adjust your chair so wrists stay parallel to the desk. Set on-screen volume to 70–80% — never 100%, which causes digital clipping on plosive sounds (/p/, /b/).',
+            'Adjust your chair so wrists stay parallel to the desk. Set on-screen volume to 70–80% — never 100%, which causes digital clipping on sharp P and B sounds.',
         },
         {
           title: '2. Master the Two-Handed Stance',
@@ -428,7 +428,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           title: 'Acoustic Blindspot A: The -Teen vs. -Ty Trap',
           badge: 'Stress & Pitch',
           problem:
-            '15 (fif-TEEN /fɪfˈtiːn/) has high pitch and long vowel stress on the second syllable, whereas 50 (FIF-ty /ˈfɪf.ti/) has falling pitch and strong stress on the first syllable.',
+            '15 (fif-TEEN) has high pitch and long vowel stress on the second syllable, whereas 50 (FIF-ty) has falling pitch and strong stress on the first syllable.',
           takeaway:
             'Listen for syllable length and stress placement rather than just the final "n" sound, which is often nasalized in fast speech.',
         },
@@ -436,7 +436,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           title: 'Acoustic Blindspot B: Final Consonant Clusters',
           badge: 'Plural -s Drop',
           problem:
-            'English words like "months" (/mʌnθs/) and "facts" (/fækts/) end in tight consonant clusters absent in Bangla phonology, causing students to miss the plural "s".',
+            'English words like "months" and "facts" end in tight consonant clusters absent in Bangla phonology, causing students to miss the plural "s".',
           takeaway:
             'Always cross-check grammar: if there is no article ("a/an") before a countable noun blank, the answer is almost certainly plural.',
         },
@@ -996,9 +996,9 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     code: 'S-1',
     moduleId: 'module-5',
     moduleTitle: 'Module 5: IELTS Speaking',
-    title: 'Part 1 Fluency — The AREA Strategy & Phonetic Mirror (/f/, /v/, /z/)',
+    title: 'Part 1 Fluency — The AREA Strategy & F, V, Z Sounds',
     subtitle:
-      'Break out of flat syllable-timed rhythm, structure 4-sentence Part 1 answers with AREA, and master labiodental fricatives.',
+      'Break out of flat syllable-timed rhythm, structure 4-sentence Part 1 answers with AREA, and pronounce F, V, and Z cleanly.',
     xpReward: 50,
     estimatedMinutes: 12,
     snapshot: {
@@ -1006,7 +1006,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       targetAudienceOrImpact:
         'Sets the examiner\'s immediate impression of your Fluency, Lexical Resource, and Pronunciation.',
       coreObjective:
-        'Deliver natural 3–4 sentence responses using AREA while articulating /f/, /v/, and /z/ cleanly.',
+        'Deliver natural 3–4 sentence responses using AREA while pronouncing F, V, and Z sounds cleanly.',
       mechanicsSummary:
         'At British Council & IDP centres in Dhaka and Chittagong, Speaking is frequently conducted via High-Definition Video Call Speaking (VCS) with a boom headset. Speak at a natural conversational volume and look toward the monitor camera.',
       ergonomicsSteps: [
@@ -1050,49 +1050,49 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       ],
       strategySteps: [
         {
-          step: 'Phoneme /f/',
-          title: 'Voiceless Labiodental Fricative (Fan, Coffee, Prefer)',
+          step: 'F Sound',
+          title: 'Teeth-on-Lip Air Sound (Fan, Coffee, Prefer)',
           description:
-            'Rest your upper front teeth gently on your lower lip and blow air continuously — do NOT press both lips together like Bangla "ফ" (/pʰ/).',
+            'Rest your upper front teeth gently on your lower lip and blow air continuously — do NOT press both lips together like Bangla "ফ" ("P").',
         },
         {
-          step: 'Phoneme /v/',
-          title: 'Voiced Labiodental Fricative (Very, Travel, Environment)',
+          step: 'V Sound',
+          title: 'Teeth-on-Lip Voiced Sound (Very, Travel, Environment)',
           description:
-            'Keep upper teeth on your lower lip and vibrate your vocal cords — do NOT close both lips like Bangla "ভ" (/bʱ/).',
+            'Keep upper teeth on your lower lip and vibrate your vocal cords — do NOT close both lips like Bangla "ভ" ("BH").',
         },
         {
-          step: 'Phoneme /z/',
-          title: 'Voiced Alveolar Fricative (Zero, Reason, Result)',
+          step: 'Z Sound',
+          title: 'Soft Buzzing Sound (Zero, Reason, Result)',
           description:
-            'Buzz the tip of your tongue behind your upper teeth — do NOT substitute a hard Bangla "জ" (/dʒ/) sound.',
+            'Buzz the tip of your tongue behind your upper teeth — do NOT substitute a hard Bangla "জ" ("J") sound.',
         },
       ],
     },
     interactiveLab: {
       type: 's1-phonetic-mirror',
-      title: 'Bangla Trap Audio/Phonetic Mirror & AREA Response Builder',
+      title: 'Bangla Trap Sound Mirror & AREA Response Builder',
       instructions:
-        'Listen to side-by-side pronunciation contrasts, record your own voice to practice /f/, /v/, and /z/ drills, and build a 4-part AREA response.',
+        'Listen to side-by-side pronunciation contrasts, record your own voice to practice F, V, and Z drills, and build a 4-part AREA response.',
     },
     banglaPitfall: {
-      alertTitle: 'Syllable-Timed Rhythm & /f/-/v/-/z/ Substitutions',
+      alertTitle: 'Syllable-Timed Rhythm & F, V, Z Substitutions',
       rootProblem:
-        'Bengali is syllable-timed (every syllable gets equal duration), whereas English is stress-timed (content words are stretched while function words like "to", "of", "for" reduce to schwa /ə/).',
+        'Bengali is syllable-timed (every syllable gets equal duration), whereas English is stress-timed (content words are stretched while small words like "to", "of", "for" soften to a quick "uh" sound).',
       consequence:
-        'Substituting /pʰ/ for /f/ ("Pripar" for "Prefer") and /bʱ/ for /v/ ("Bhery" for "Very") combined with flat syllable timing caps Pronunciation at Band 5.5–6.0.',
+        'Replacing F with "P" ("Pripar" for "Prefer") and V with "BH" ("Bhery" for "Very") combined with flat syllable timing caps Pronunciation at Band 5.5–6.0.',
       fixSummary:
         'Anchor your top teeth on your bottom lip for every F and V word, and stress key content words.',
       comparisons: [
         {
           wrongOrTrap: '"I bhery much pripar kopee in the morning"',
-          whyOrContext: 'Bilabial /bʱ/ and /pʰ/ substitution for /v/ and /f/',
+          whyOrContext: 'Both lips closing ("bh" / "p") instead of teeth-on-lip V and F',
           band9Fix: '"I very much prefer coffee in the morning" (top teeth on lower lip)',
         },
         {
           wrongOrTrap: '"The rejult of the reajon is jero"',
-          whyOrContext: 'Substituting affricate /dʒ/ (জ) for alveolar buzz /z/',
-          band9Fix: '"The result of the reason is zero" (buzzing /z/)',
+          whyOrContext: 'Replacing buzzing Z with hard Bangla "জ" ("J")',
+          band9Fix: '"The result of the reason is zero" (clean buzzing Z)',
         },
         {
           wrongOrTrap: '1-sentence reply: "Yes, I listen to rock music."',
@@ -1107,7 +1107,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         {
           id: 's1-q1',
           question:
-            'How are the English sounds /f/ (as in "fan") and /v/ (as in "very") physically produced?',
+            'How are the English F sound (as in "fan") and V sound (as in "very") physically produced?',
           options: [
             'By pressing both lips tightly together and releasing a puff of air',
             'By resting the upper front teeth gently on the lower lip while airflow passes through',
@@ -1116,7 +1116,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           ],
           correctIndex: 1,
           explanation:
-            '/f/ and /v/ are labiodental fricatives: upper teeth gently touch the lower lip.',
+            'F and V are teeth-on-lip sounds: upper front teeth gently touch the lower lip instead of pressing both lips together.',
         },
         {
           id: 's1-q2',
