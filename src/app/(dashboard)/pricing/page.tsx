@@ -29,6 +29,10 @@ const PLANS: PricingPlanConfig[] = [
   PLAN_CATALOG.pro_1y,
 ];
 
+function formatBdt(amount: number): string {
+  return amount.toLocaleString('en-US');
+}
+
 export default function PricingPage() {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<PricingPlanConfig | null>(null);
@@ -135,55 +139,86 @@ export default function PricingPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-12">
-      {/* Header */}
+      {/* Header & Exam-Fee Value Reframing */}
       <div className="space-y-3 border-b border-border pb-8 text-center">
         <Badge variant="secondary" className="gap-1.5 font-mono uppercase tracking-wider text-[11px]">
           <Sparkles className="h-3 w-3" />
-          Transparent Local Pricing · BDT
+          Transparent Local Pricing · Zero Auto-Renewal
         </Badge>
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
-          Upgrade Your IELTS Preparation
+          Prepare Smart — Protect Your ৳24,000+ IELTS Exam Fee
         </h1>
-        <p className="mx-auto max-w-2xl text-sm text-muted-foreground">
-          Unlock unlimited Inspera CD-IELTS mock tests, AI examiner Writing &amp; Speaking evaluations, and Cambridge diagnostics with instant bKash or Nagad checkout.
+        <p className="mx-auto max-w-2xl text-sm text-muted-foreground leading-relaxed">
+          Most Bangladeshi candidates take 8–12 weeks to reach Band 7.0–7.5+. Lock in the 3-Month Master Pack for{' '}
+          <span className="font-semibold text-foreground">only ~৳20 a day</span>—less than 8% of a single IELTS retake fee—with instant bKash &amp; Nagad payment.
         </p>
       </div>
 
       {/* Pricing Grid */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4 items-stretch">
         {PLANS.map((plan) => (
           <Card
             key={plan.id}
             className={`relative flex flex-col justify-between transition-colors ${
               plan.popular
-                ? 'border-foreground ring-1 ring-foreground/15'
+                ? 'border-2 border-foreground shadow-sm lg:-translate-y-1'
                 : 'hover:border-foreground/30'
             }`}
           >
-            <CardHeader className="space-y-4 pb-4">
-              <div className="flex items-center justify-between gap-2 min-h-[22px]">
+            <CardHeader className="space-y-3.5 pb-4">
+              <div className="flex items-center justify-between gap-2 min-h-[24px]">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {plan.name}
                 </h2>
-                {plan.popular && plan.badge && (
-                  <Badge variant="default" className="text-[10px] font-mono uppercase tracking-wider">
+                {plan.popular && plan.badge ? (
+                  <Badge variant="default" className="text-[10px] font-mono uppercase tracking-wider shrink-0">
                     {plan.badge}
                   </Badge>
-                )}
+                ) : plan.savingsBadge ? (
+                  <Badge variant="success" className="text-[10px] font-mono uppercase tracking-wider shrink-0">
+                    {plan.savingsBadge}
+                  </Badge>
+                ) : null}
               </div>
 
-              <p className="text-xs text-muted-foreground leading-relaxed min-h-[36px]">
+              <p className="text-xs text-muted-foreground leading-relaxed min-h-[38px]">
                 {plan.tagline}
               </p>
 
-              <div className="flex items-baseline gap-1.5 pt-1">
-                <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-foreground">
-                  ৳{plan.price}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground">
-                  BDT / {plan.duration}
-                </span>
+              <div className="space-y-1 pt-1">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-foreground">
+                    ৳{formatBdt(plan.price)}
+                  </span>
+                  {plan.compareAtPrice && (
+                    <span className="font-mono tabular-nums text-xs text-muted-foreground line-through">
+                      ৳{formatBdt(plan.compareAtPrice)}
+                    </span>
+                  )}
+                  <span className="text-xs font-medium text-muted-foreground">
+                    / {plan.duration}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 min-h-[20px]">
+                  {plan.dailyRateLabel && (
+                    <span className="font-mono tabular-nums text-[11px] text-muted-foreground">
+                      {plan.dailyRateLabel}
+                    </span>
+                  )}
+                  {plan.popular && plan.savingsBadge && (
+                    <Badge variant="success" className="text-[10px] font-mono px-2 py-0">
+                      {plan.savingsBadge}
+                    </Badge>
+                  )}
+                </div>
               </div>
+
+              {plan.valueHook && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  {plan.valueHook}
+                </div>
+              )}
             </CardHeader>
 
             <CardContent className="flex-1 pt-0">
@@ -206,23 +241,24 @@ export default function PricingPage() {
               <Button
                 type="button"
                 variant={plan.popular ? 'default' : 'outline'}
-                className="w-full"
+                className="w-full gap-1.5"
                 onClick={() => handleOpenModal(plan)}
               >
-                Subscribe Now
+                <span>{plan.ctaLabel || 'Subscribe Now'}</span>
+                {plan.popular && <ArrowRight className="h-3.5 w-3.5" />}
               </Button>
             </CardFooter>
           </Card>
         ))}
       </div>
 
-      {/* Verification Guarantees */}
+      {/* Verification & Risk-Reduction Guarantees */}
       <Card className="bg-surface">
         <CardContent className="p-5">
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-foreground" />
-              <span>Direct manual verification via bKash &amp; Nagad</span>
+              <span>One-time bKash / Nagad payment — zero auto-deductions</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -230,7 +266,7 @@ export default function PricingPage() {
             </div>
             <div className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <span>Authentic Cambridge &amp; British Council rubrics</span>
+              <span>Save ~85% vs. physical Dhaka coaching batches</span>
             </div>
           </div>
         </CardContent>
@@ -281,15 +317,29 @@ export default function PricingPage() {
                 {/* Selected Plan Summary */}
                 <div className="flex items-center justify-between rounded-lg border border-border bg-surface p-3.5">
                   <div>
-                    <div className="text-xs font-semibold text-foreground">
-                      {selectedPlan.name}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {selectedPlan.name}
+                      </span>
+                      {selectedPlan.savingsBadge && (
+                        <Badge variant="success" className="text-[10px] font-mono px-1.5 py-0">
+                          {selectedPlan.savingsBadge}
+                        </Badge>
+                      )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Validity: {selectedPlan.duration}
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Validity: {selectedPlan.duration} &middot; {selectedPlan.dailyAiLimit} AI gradings/day
                     </div>
                   </div>
-                  <div className="font-mono tabular-nums text-lg font-semibold text-foreground">
-                    ৳{selectedPlan.price} BDT
+                  <div className="text-right">
+                    <div className="font-mono tabular-nums text-lg font-semibold text-foreground">
+                      ৳{formatBdt(selectedPlan.price)} BDT
+                    </div>
+                    {selectedPlan.compareAtPrice && (
+                      <div className="font-mono tabular-nums text-[10px] text-muted-foreground line-through">
+                        ৳{formatBdt(selectedPlan.compareAtPrice)}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -332,7 +382,7 @@ export default function PricingPage() {
                     <li>
                       Send exact amount{' '}
                       <strong className="font-mono tabular-nums text-foreground">
-                        ৳{selectedPlan.price}
+                        ৳{formatBdt(selectedPlan.price)}
                       </strong>{' '}
                       to the merchant number above.
                     </li>
@@ -457,7 +507,7 @@ export default function PricingPage() {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Amount</span>
                     <span className="font-mono tabular-nums font-medium text-foreground">
-                      ৳{selectedPlan.price} BDT
+                      ৳{formatBdt(selectedPlan.price)} BDT
                     </span>
                   </div>
                   <div className="flex justify-between">
