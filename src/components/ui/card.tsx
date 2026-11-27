@@ -18,7 +18,7 @@ function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement
   return (
     <div
       data-slot="card-header"
-      className={cn('flex flex-col space-y-1 p-5 sm:p-6', className)}
+      className={cn('flex flex-col space-y-1 p-6', className)}
       {...props}
     />
   );
@@ -48,7 +48,7 @@ function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       data-slot="card-content"
-      className={cn('p-5 pt-0 sm:p-6 sm:pt-0', className)}
+      className={cn('p-6', className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement
     <div
       data-slot="card-footer"
       className={cn(
-        'flex items-center border-t border-border px-5 py-4 sm:px-6',
+        'flex items-center border-t border-border px-6 py-4',
         className
       )}
       {...props}

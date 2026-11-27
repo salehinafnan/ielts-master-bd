@@ -147,7 +147,7 @@ export default function CambridgeGraderPage() {
             Choose the book volume, test number, and module matching your answer sheet.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="pt-0 space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <label className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">

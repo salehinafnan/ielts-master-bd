@@ -105,7 +105,7 @@ function LoginFormContent() {
       </header>
 
       {/* Centered Auth Card */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-14">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8">
         <div className="w-full max-w-[400px]">
           <div className="mb-6 flex flex-col items-center text-center">
             <Link href="/" className="mb-5">

@@ -7,7 +7,7 @@ interface BrandLogoProps {
 }
 
 /**
- * Geometric monochrome brand mark paired with IELTS Master BD wordmark.
+ * Geometric monochrome open-folio brand mark with emerald Band crest.
  */
 export function BrandMark({ className }: { className?: string }) {
   return (
@@ -27,16 +27,11 @@ export function BrandMark({ className }: { className?: string }) {
         className="fill-foreground stroke-border"
         strokeWidth="1"
       />
-      {/* Architectural apex mark + band step lines */}
-      <path
-        d="M16 7L24 23H8L16 7Z"
-        className="fill-background"
-      />
-      <path
-        d="M16 13.5L19.4 20.5H12.6L16 13.5Z"
-        className="fill-foreground"
-      />
-      <circle cx="24" cy="8" r="2" fill="#10B981" />
+      {/* Left & right open examination folio wings (split-screen book motif) */}
+      <path d="M7 10.6L14.4 13.4V24.2L7 21.4V10.6Z" className="fill-background" />
+      <path d="M25 10.6L17.6 13.4V24.2L25 21.4V10.6Z" className="fill-background" />
+      {/* Precision Band crest dot */}
+      <circle cx="16" cy="8.9" r="2.35" fill="#10B981" />
     </svg>
   );
 }

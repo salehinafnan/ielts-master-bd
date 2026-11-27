@@ -110,22 +110,22 @@ export default function Home() {
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-foreground selection:text-background">
       {/* Sticky Translucent Navigation */}
       <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-8">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-8 min-w-0">
             <Link
               href="/"
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
               aria-label="IELTS Master BD home"
             >
               <BrandLogo variant="default" />
             </Link>
 
-            <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
+            <nav className="hidden lg:flex items-center gap-6" aria-label="Primary navigation">
               {NAV_LINKS.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  className="whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
                   {item.label}
                 </Link>
@@ -133,7 +133,7 @@ export default function Home() {
             </nav>
           </div>
 
-          <div className="hidden md:flex items-center gap-2.5">
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
             <ThemeToggle variant="icon" />
             <Link
               href="/login"
@@ -149,7 +149,7 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
             <ThemeToggle variant="icon" />
             <Button
               type="button"
@@ -165,7 +165,7 @@ export default function Home() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-border bg-background px-4 py-4 md:hidden">
+          <div className="border-t border-border bg-background px-4 py-4 lg:hidden">
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {NAV_LINKS.map((item) => (
                 <Link

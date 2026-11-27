@@ -118,7 +118,7 @@ export default function RegisterPage() {
           <ThemeToggle variant="icon" />
         </header>
 
-        <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-14">
+        <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8">
           <Card className="w-full max-w-[400px] shadow-xs">
             <CardContent className="p-7 text-center">
               <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -165,7 +165,7 @@ export default function RegisterPage() {
       </header>
 
       {/* Centered Registration Card */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-14">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8">
         <div className="w-full max-w-[400px]">
           <div className="mb-6 flex flex-col items-center text-center">
             <Link href="/" className="mb-5">

@@ -202,7 +202,7 @@ export default function PricingPage() {
               </div>
             </CardContent>
 
-            <CardFooter className="pt-2">
+            <CardFooter>
               <Button
                 type="button"
                 variant={plan.popular ? 'default' : 'outline'}

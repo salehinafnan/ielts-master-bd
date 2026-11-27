@@ -21,10 +21,10 @@ export default function AppleIcon() {
           borderRadius: 38,
         }}
       >
-        <svg width="120" height="120" viewBox="0 0 32 32" fill="none">
-          <path d="M16 5L26 25H6L16 5Z" fill="#ffffff" />
-          <path d="M16 13L20.5 22H11.5L16 13Z" fill="#0a0a0a" />
-          <circle cx="26" cy="6" r="2.4" fill="#10B981" />
+        <svg width="132" height="132" viewBox="0 0 32 32" fill="none">
+          <path d="M5.5 10.2L14.2 13.4V25.5L5.5 22.3V10.2Z" fill="#ffffff" />
+          <path d="M26.5 10.2L17.8 13.4V25.5L26.5 22.3V10.2Z" fill="#ffffff" />
+          <circle cx="16" cy="8" r="2.6" fill="#10B981" />
         </svg>
       </div>
     ),
