@@ -4,9 +4,10 @@ import {
   checkObjectiveAnswer,
   calculateAcademicReadingBand,
   calculateListeningBand,
+  clampObjectiveRawScore,
   generateWeaknessBreakdown,
 } from '@/lib/ielts-scoring';
-import { QuestionItem, ReadingListeningTestContent } from '@/lib/types';
+import { QuestionCategory, QuestionItem, ReadingListeningTestContent } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,36 +47,47 @@ export async function POST(req: NextRequest) {
     }
 
     let questions: QuestionItem[] = [];
-    const content = test.content_json as ReadingListeningTestContent;
+    const content = test.content_json as
+      | ReadingListeningTestContent
+      | { questions?: QuestionItem[] }
+      | QuestionItem[]
+      | null;
 
-    if (content?.sections && Array.isArray(content.sections)) {
+    if (content && !Array.isArray(content) && 'sections' in content && Array.isArray(content.sections)) {
       questions = content.sections.flatMap((s) => s.questions || []);
-    } else if (Array.isArray((content as any)?.questions)) {
-      questions = (content as any).questions;
+    } else if (content && !Array.isArray(content) && 'questions' in content && Array.isArray(content.questions)) {
+      questions = content.questions;
     } else if (Array.isArray(content)) {
-      questions = content as any;
+      questions = content;
     }
 
-    if (questions.length === 0 && test.answer_key_json) {
-      questions = Object.entries(test.answer_key_json).map(([qNumStr, val]: [string, any]) => {
+    if (questions.length === 0 && test.answer_key_json && typeof test.answer_key_json === 'object') {
+      questions = Object.entries(test.answer_key_json as Record<string, unknown>).map(([qNumStr, val]) => {
         const qNum = parseInt(qNumStr, 10);
-        if (typeof val === 'object' && val !== null) {
+        if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
+          const obj = val as {
+            category?: QuestionCategory;
+            promptText?: string;
+            options?: string[];
+            correctAnswers?: unknown;
+            explanation?: string;
+          };
           return {
             questionNumber: qNum,
-            category: val.category || 'FILL_BLANKS',
-            promptText: val.promptText || `Question ${qNum}`,
-            options: val.options,
-            correctAnswers: Array.isArray(val.correctAnswers)
-              ? val.correctAnswers
-              : [String(val.correctAnswers || '')],
-            explanation: val.explanation || '',
+            category: obj.category || 'FILL_BLANKS',
+            promptText: obj.promptText || `Question ${qNum}`,
+            options: obj.options,
+            correctAnswers: Array.isArray(obj.correctAnswers)
+              ? obj.correctAnswers.map(String)
+              : [String(obj.correctAnswers || '')],
+            explanation: obj.explanation || '',
           };
         }
         return {
           questionNumber: qNum,
           category: 'FILL_BLANKS',
           promptText: `Question ${qNum}`,
-          correctAnswers: Array.isArray(val) ? val : [String(val)],
+          correctAnswers: Array.isArray(val) ? val.map(String) : [String(val)],
           explanation: '',
         };
       });
@@ -96,10 +108,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const normalizedRaw = clampObjectiveRawScore(rawScore);
+
     const bandScore =
       moduleType === 'listening'
-        ? calculateListeningBand(rawScore)
-        : calculateAcademicReadingBand(rawScore);
+        ? calculateListeningBand(normalizedRaw)
+        : calculateAcademicReadingBand(normalizedRaw);
 
     const weaknessBreakdown = generateWeaknessBreakdown(questions, userAnswers);
 
@@ -110,7 +124,7 @@ export async function POST(req: NextRequest) {
         test_id: testId,
         module_type: moduleType,
         user_answers_json: userAnswers,
-        raw_score: rawScore,
+        raw_score: normalizedRaw,
         band_score: bandScore,
         weakness_breakdown_json: weaknessBreakdown,
       })
@@ -130,9 +144,9 @@ export async function POST(req: NextRequest) {
       bandScore,
       weaknessBreakdown,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err.message || 'Internal server error' },
+      { error: err instanceof Error ? err.message : 'Internal server error' },
       { status: 500 }
     );
   }

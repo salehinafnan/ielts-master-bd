@@ -1,15 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import UniversityMatcher from '@/components/dashboard/UniversityMatcher';
-import WeaknessAnalytics from '@/components/dashboard/WeaknessAnalytics';
 import BanglaBlindspotDashboard from '@/components/dashboard/BanglaBlindspotDashboard';
+import TargetBandPlanner from '@/components/dashboard/TargetBandPlanner';
+import WeaknessAnalytics from '@/components/dashboard/WeaknessAnalytics';
 import { Card } from '@/components/ui/card';
 import { Badge, BadgeProps } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import { appToast } from '@/components/ui/toast';
+import {
+  computeStudentMetrics,
+  DEFAULT_TARGET_BAND,
+  normalizeTargetBand,
+  parseValidBandScore,
+  parseValidRawScore,
+  RawAttemptRecord,
+} from '@/lib/ielts-metrics';
 import {
   History,
   BookOpen,
@@ -23,20 +32,15 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
-interface RecentAttempt {
-  id: string;
-  test_id: string;
-  module_type: string;
-  band_score: number;
-  raw_score: number | null;
-  completed_at: string;
-  test_title?: string;
-}
+const TARGET_BAND_STORAGE_KEY = 'ielts-target-band';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const [userId, setUserId] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Student');
-  const [attempts, setAttempts] = useState<RecentAttempt[]>([]);
+  const [allAttempts, setAllAttempts] = useState<RawAttemptRecord[]>([]);
+  const [targetBand, setTargetBand] = useState<number>(DEFAULT_TARGET_BAND);
+  const [savingTarget, setSavingTarget] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,10 +56,11 @@ export default function DashboardPage() {
           router.push('/login');
           return;
         }
+        setUserId(user.id);
 
         const { data: profile } = await supabase
           .from('profiles')
-          .select('full_name, email')
+          .select('full_name, email, target_overall_band')
           .eq('id', user.id)
           .maybeSingle();
 
@@ -67,12 +72,32 @@ export default function DashboardPage() {
           setUserName(user.email.split('@')[0]);
         }
 
+        if (profile && profile.target_overall_band !== null && profile.target_overall_band !== undefined) {
+          const normalizedDbTarget = normalizeTargetBand(profile.target_overall_band);
+          setTargetBand(normalizedDbTarget);
+          try {
+            window.localStorage.setItem(TARGET_BAND_STORAGE_KEY, String(normalizedDbTarget));
+          } catch {
+            // ignore storage failure
+          }
+        } else {
+          try {
+            const cached = window.localStorage.getItem(TARGET_BAND_STORAGE_KEY);
+            if (cached) {
+              setTargetBand(normalizeTargetBand(cached));
+            }
+          } catch {
+            // ignore storage failure
+          }
+        }
+
         const { data: attemptsData } = await supabase
           .from('test_attempts')
-          .select('id, test_id, module_type, band_score, raw_score, completed_at, tests(title)')
+          .select(
+            'id, test_id, module_type, band_score, raw_score, weakness_breakdown_json, completed_at, tests(title)'
+          )
           .eq('user_id', user.id)
-          .order('completed_at', { ascending: false })
-          .limit(10);
+          .order('completed_at', { ascending: false });
 
         const getJoinedTitle = (tests: unknown): string | undefined => {
           if (Array.isArray(tests)) {
@@ -104,23 +129,27 @@ export default function DashboardPage() {
             }
           }
 
-          const formatted: RecentAttempt[] = attemptsData.map((a) => {
+          const formatted: RawAttemptRecord[] = attemptsData.map((a) => {
+            const mod = String(a.module_type || 'practice').toLowerCase();
             const testTitle =
               getJoinedTitle(a.tests) ||
               titleMap[String(a.test_id)] ||
-              `${(String(a.module_type || 'Practice')).toUpperCase()} Practice Test`;
+              `${mod.toUpperCase()} Practice Test`;
             return {
               id: String(a.id),
               test_id: String(a.test_id),
-              module_type: String(a.module_type),
-              band_score: Number(a.band_score),
-              raw_score: a.raw_score !== null ? Number(a.raw_score) : null,
+              module_type: mod,
+              band_score: parseValidBandScore(a.band_score) ?? 0,
+              raw_score: parseValidRawScore(a.raw_score),
               completed_at: String(a.completed_at),
               test_title: testTitle,
+              weakness_breakdown_json: a.weakness_breakdown_json,
             };
           });
 
-          setAttempts(formatted);
+          setAllAttempts(formatted);
+        } else {
+          setAllAttempts([]);
         }
       } catch (err) {
         console.error('Error loading dashboard:', err);
@@ -132,11 +161,44 @@ export default function DashboardPage() {
     loadDashboard();
   }, [router]);
 
-  const recentBandAverage =
-    attempts.length > 0
-      ? attempts.slice(0, 3).reduce((acc, a) => acc + a.band_score, 0) /
-        Math.min(attempts.length, 3)
-      : null;
+  const metrics = useMemo(
+    () => computeStudentMetrics(allAttempts, targetBand),
+    [allAttempts, targetBand]
+  );
+
+  const recentAttempts = useMemo(() => allAttempts.slice(0, 10), [allAttempts]);
+
+  const handleTargetBandChange = async (newBand: number) => {
+    const normalized = normalizeTargetBand(newBand);
+    const previous = targetBand;
+    setTargetBand(normalized);
+
+    try {
+      window.localStorage.setItem(TARGET_BAND_STORAGE_KEY, String(normalized));
+    } catch {
+      // ignore storage failure
+    }
+
+    if (!userId) return;
+
+    try {
+      setSavingTarget(true);
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('profiles')
+        .update({ target_overall_band: normalized })
+        .eq('id', userId);
+
+      if (error) {
+        throw error;
+      }
+    } catch {
+      setTargetBand(previous);
+      appToast.error('Could not save target band', 'Please check your connection and try again.');
+    } finally {
+      setSavingTarget(false);
+    }
+  };
 
   const getModuleIcon = (moduleType: string) => {
     const mod = (moduleType || '').toLowerCase();
@@ -155,8 +217,8 @@ export default function DashboardPage() {
   };
 
   const getBandVariant = (band: number): BadgeProps['variant'] => {
-    if (band >= 7.0) return 'success';
-    if (band >= 5.5) return 'warning';
+    if (band >= targetBand) return 'success';
+    if (targetBand - band <= 0.5) return 'warning';
     return 'destructive';
   };
 
@@ -172,7 +234,7 @@ export default function DashboardPage() {
             Welcome back, {userName}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-muted-foreground max-w-2xl">
-            Complete your 15-minute daily CD-IELTS sprint, monitor your Bangla L1 blindspots, and benchmark against university entry bands.
+            Complete your 15-minute daily CD-IELTS sprint, monitor Bangla L1 blindspots, and push every module toward your target band.
           </p>
         </div>
 
@@ -194,19 +256,24 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Row 0: Dynamic Predicted Band & Bangla Blindspot Dashboard */}
-      <section aria-label="Bangla Blindspot and Predicted Band">
-        <BanglaBlindspotDashboard recentBandAverage={recentBandAverage} />
+      {/* Row 0: Synchronized Current Standing & Bangla Blindspot Dashboard */}
+      <section aria-label="Current Standing and Bangla Blindspot Radar">
+        <BanglaBlindspotDashboard metrics={metrics} />
       </section>
 
-      {/* Row 1: University Matcher */}
-      <section aria-label="University Matcher">
-        <UniversityMatcher />
+      {/* Row 1: Target Band & Score Climb Planner */}
+      <section aria-label="Target Band and Score Climb Planner">
+        <TargetBandPlanner
+          metrics={metrics}
+          loading={loading}
+          savingTarget={savingTarget}
+          onTargetBandChange={handleTargetBandChange}
+        />
       </section>
 
-      {/* Row 2: Weakness Analytics */}
+      {/* Row 2: Weakness Analytics (Derived from same attempts array) */}
       <section aria-label="Weakness Analytics">
-        <WeaknessAnalytics />
+        <WeaknessAnalytics attempts={allAttempts} loading={loading} />
       </section>
 
       {/* Row 3: Recent Test History */}
@@ -241,7 +308,7 @@ export default function DashboardPage() {
               <div className="flex h-40 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
-            ) : attempts.length === 0 ? (
+            ) : recentAttempts.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
                   <History className="h-5 w-5" />
@@ -267,7 +334,8 @@ export default function DashboardPage() {
               <>
                 {/* Mobile Stacked Cards */}
                 <div className="divide-y divide-border sm:hidden">
-                  {attempts.map((att) => {
+                  {recentAttempts.map((att) => {
+                    const bandVal = Number(att.band_score ?? 0);
                     const formattedDate = new Date(att.completed_at).toLocaleDateString('en-US', {
                       month: 'short',
                       day: 'numeric',
@@ -286,10 +354,10 @@ export default function DashboardPage() {
                             {att.test_title}
                           </div>
                           <Badge
-                            variant={getBandVariant(att.band_score)}
+                            variant={getBandVariant(bandVal)}
                             className="font-mono tabular-nums shrink-0"
                           >
-                            Band {att.band_score.toFixed(1)}
+                            Band {bandVal.toFixed(1)}
                           </Badge>
                         </div>
 
@@ -327,12 +395,16 @@ export default function DashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {attempts.map((att) => {
-                        const formattedDate = new Date(att.completed_at).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        });
+                      {recentAttempts.map((att) => {
+                        const bandVal = Number(att.band_score ?? 0);
+                        const formattedDate = new Date(att.completed_at).toLocaleDateString(
+                          'en-US',
+                          {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          }
+                        );
 
                         const resultUrl = `/exam/${att.test_id}/results/${att.id}`;
 
@@ -359,10 +431,10 @@ export default function DashboardPage() {
                             </td>
                             <td className="py-3.5 text-center">
                               <Badge
-                                variant={getBandVariant(att.band_score)}
+                                variant={getBandVariant(bandVal)}
                                 className="font-mono tabular-nums"
                               >
-                                Band {att.band_score.toFixed(1)}
+                                Band {bandVal.toFixed(1)}
                               </Badge>
                             </td>
                             <td className="py-3.5 text-center font-mono tabular-nums text-xs text-muted-foreground">

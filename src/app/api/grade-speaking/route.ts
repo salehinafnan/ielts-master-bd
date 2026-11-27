@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GoogleGenAI } from '@google/genai';
 import { AISpeakingEvaluation } from '@/lib/types';
+import { normalizeSpeakingEvaluation } from '@/lib/ielts-scoring';
 import { getDailyAiLimit, isSubscriptionActive } from '@/lib/utils';
 
 const COMMON_FILLER_WORDS = [
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
     const ai = new GoogleGenAI({ apiKey });
     const candidateModels = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
     let responseText = '';
-    let lastError: any = null;
+    let lastError: unknown = null;
 
     for (const modelName of candidateModels) {
       try {
@@ -169,7 +170,8 @@ export async function POST(req: NextRequest) {
 
     let evaluation: AISpeakingEvaluation;
     try {
-      evaluation = JSON.parse(responseText);
+      const parsed = JSON.parse(responseText) as AISpeakingEvaluation;
+      evaluation = normalizeSpeakingEvaluation(parsed);
       if (!evaluation.fillerWordsDetected || evaluation.fillerWordsDetected.length === 0) {
         evaluation.fillerWordsDetected = fillerWords;
       }
@@ -267,10 +269,10 @@ export async function POST(req: NextRequest) {
       ...evaluation,
       attemptId: attempt?.id,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Speaking grading error:', err);
     return NextResponse.json(
-      { error: err.message || 'Internal server error' },
+      { error: err instanceof Error ? err.message : 'Internal server error' },
       { status: 500 }
     );
   }

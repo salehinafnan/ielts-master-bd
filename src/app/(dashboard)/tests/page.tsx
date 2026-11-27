@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { isSubscriptionActive } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -101,11 +101,21 @@ const DEFAULT_FALLBACK_TESTS: MockTestItem[] = [
   },
 ];
 
-export default function TestsCatalogPage() {
+function TestsCatalogContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawModuleParam = searchParams.get('module')?.toLowerCase();
+  const initialModuleFilter: ModuleFilter =
+    rawModuleParam === 'reading' ||
+    rawModuleParam === 'listening' ||
+    rawModuleParam === 'writing' ||
+    rawModuleParam === 'speaking'
+      ? rawModuleParam
+      : 'all';
+
   const [tests, setTests] = useState<MockTestItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedModule, setSelectedModule] = useState<ModuleFilter>('all');
+  const [selectedModule, setSelectedModule] = useState<ModuleFilter>(initialModuleFilter);
   const [isUserPro, setIsUserPro] = useState<boolean>(false);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
   const [pendingMobileTest, setPendingMobileTest] = useState<MockTestItem | null>(null);
@@ -398,5 +408,19 @@ export default function TestsCatalogPage() {
         }}
       />
     </div>
+  );
+}
+
+export default function TestsCatalogPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      }
+    >
+      <TestsCatalogContent />
+    </React.Suspense>
   );
 }

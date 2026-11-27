@@ -14,6 +14,7 @@ import {
 import { checkObjectiveAnswer } from '@/lib/ielts-scoring';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { getMinimumRawForObjectiveBand, roundIeltsBand } from '@/lib/ielts-scoring';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -232,7 +233,13 @@ function ExamResultsContent() {
     );
   }
 
-  const band = Number(attempt.band_score || 0);
+  const band = roundIeltsBand(Number(attempt.band_score || 0));
+  const isObjective = attempt.module_type === 'reading' || attempt.module_type === 'listening';
+  const nextObjBand = band < 9.0 ? Math.round(Math.min(9.0, band + 0.5) * 10) / 10 : null;
+  const nextObjRaw =
+    isObjective && nextObjBand !== null
+      ? getMinimumRawForObjectiveBand(attempt.module_type as 'reading' | 'listening', nextObjBand)
+      : null;
   let bandToneClass =
     'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 print:border-neutral-800 print:text-neutral-900 print:bg-neutral-100';
   if (band >= 7.0) {
@@ -348,6 +355,11 @@ function ExamResultsContent() {
                       /{questions.length || 40}
                     </span>
                   </span>
+                  {nextObjBand !== null && nextObjRaw !== null && nextObjRaw > Number(attempt.raw_score) && (
+                    <span className="mt-1 font-mono tabular-nums text-[10px] text-muted-foreground print:hidden">
+                      Next {nextObjBand.toFixed(1)}: {nextObjRaw}/40
+                    </span>
+                  )}
                 </div>
               )}
             </div>

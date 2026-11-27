@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useAcademyStore } from '@/store/useAcademyStore';
 import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
+import { StudentPerformanceMetrics } from '@/lib/ielts-metrics';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -19,11 +20,11 @@ import {
 } from 'lucide-react';
 
 interface BanglaBlindspotDashboardProps {
-  recentBandAverage: number | null;
+  metrics: StudentPerformanceMetrics;
 }
 
 export default function BanglaBlindspotDashboard({
-  recentBandAverage,
+  metrics,
 }: BanglaBlindspotDashboardProps) {
   const completedLessons = useAcademyStore((state) => state.completedLessons);
   const xp = useAcademyStore((state) => state.xp);
@@ -35,27 +36,35 @@ export default function BanglaBlindspotDashboard({
     recordDailyActivity();
   }, [recordDailyActivity]);
 
-  // Calculate dynamic predicted band: base from recent test attempts (or 6.0 baseline) + 0.1 per completed mastery module (up to +0.5)
-  const baseBand = recentBandAverage ?? 6.0;
+  const {
+    currentOverallBand,
+    currentCefr,
+    assessedModuleCount,
+    isOfficialFourSkill,
+    targetBand,
+  } = metrics;
+
   const curriculumBonus = Math.min(completedLessons.length * 0.1, 0.5);
-  const rawEstimate = Math.min(9.0, baseBand + curriculumBonus);
-  const predictedBand = Math.round(rawEstimate * 2) / 2;
 
   const nextLesson =
     ACADEMY_LESSONS.find((l) => !completedLessons.includes(l.id)) || ACADEMY_LESSONS[0];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
-      {/* Card 1: Dynamic Predicted Band & 15-Min Streak */}
+      {/* Card 1: Synchronized Current Overall Band & Sprint Progress */}
       <Card className="p-5 flex flex-col justify-between space-y-5">
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-              Dynamic Band Estimator
+              {isOfficialFourSkill
+                ? 'Official 4-Skill Band'
+                : assessedModuleCount > 0
+                  ? `Provisional (${assessedModuleCount}/4 Skills)`
+                  : 'Baseline Unassessed'}
             </span>
             <h3 className="text-base font-semibold tracking-tight text-foreground mt-1">
-              Predicted IELTS Band
+              Current IELTS Standing
             </h3>
           </div>
           <Badge variant="warning" className="font-mono tabular-nums">
@@ -68,16 +77,20 @@ export default function BanglaBlindspotDashboard({
           <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <span className="font-mono text-[9px] uppercase tracking-wider opacity-75">Band</span>
             <span className="font-mono text-2xl font-semibold tabular-nums leading-none mt-0.5">
-              {predictedBand.toFixed(1)}
+              {currentOverallBand !== null ? currentOverallBand.toFixed(1) : '—'}
             </span>
           </div>
-          <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="space-y-1 text-xs text-muted-foreground min-w-0">
             <div className="font-medium text-foreground flex items-center gap-1.5 font-mono tabular-nums">
-              <Trophy className="w-3.5 h-3.5 text-amber-500" />
-              <span>{xp} Band Mastery XP</span>
+              <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>
+                Goal {targetBand.toFixed(1)}
+                {currentCefr ? ` · CEFR ${currentCefr.code}` : ''}
+              </span>
             </div>
             <p className="font-mono tabular-nums text-[11px]">
-              {completedLessons.length} / {ACADEMY_LESSONS.length} Master Modules done
+              {xp} XP &middot; {completedLessons.length}/{ACADEMY_LESSONS.length} Modules
+              {curriculumBonus > 0 ? ` (+${curriculumBonus.toFixed(1)} readiness lift)` : ''}
             </p>
           </div>
         </div>

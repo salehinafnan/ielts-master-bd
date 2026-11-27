@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge, BadgeProps } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import { computeWeaknessSummary, RawAttemptRecord } from '@/lib/ielts-metrics';
 import {
   Lightbulb,
   ArrowRight,
@@ -14,120 +14,19 @@ import {
   HelpCircle,
 } from 'lucide-react';
 
-const CATEGORY_NAMES: Record<string, string> = {
-  TFNG: 'True / False / Not Given',
-  YNNG: 'Yes / No / Not Given',
-  MCQ_SINGLE: 'Multiple Choice (Single Answer)',
-  MATCHING_HEADINGS: 'Matching Headings',
-  FILL_BLANKS: 'Sentence & Note Completion',
-  SUMMARY_COMPLETION: 'Summary Completion',
-};
-
-const CATEGORY_TIPS: Record<string, string> = {
-  TFNG: 'Pay close attention to qualifiers like "all", "some", and "always". If the passage neither confirms nor contradicts the statement, select NOT GIVEN.',
-  YNNG: "Focus on distinguishing the writer's personal arguments and perspective rather than merely searching for explicit factual data.",
-  MCQ_SINGLE:
-    'Eliminate distractor choices that lift identical words from the passage but distort the logical meaning.',
-  MATCHING_HEADINGS:
-    'Skim the introductory and concluding sentences of each paragraph to identify main ideas before reading the options.',
-  FILL_BLANKS:
-    'Check grammatical agreement and ensure you never exceed the instructed word and number limits.',
-  SUMMARY_COMPLETION:
-    'Predict the required part of speech for each blank and search the text for synonyms and paraphrases.',
-};
-
-interface WeaknessItem {
-  category: string;
-  name: string;
-  accuracy: number;
-  correct: number;
-  total: number;
-  tip: string;
+interface WeaknessAnalyticsProps {
+  attempts: RawAttemptRecord[];
+  loading: boolean;
 }
 
-export default function WeaknessAnalytics() {
-  const [weaknesses, setWeaknesses] = useState<WeaknessItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [hasAttempts, setHasAttempts] = useState(false);
-
-  useEffect(() => {
-    async function loadWeaknesses() {
-      try {
-        setLoading(true);
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-          setLoading(false);
-          return;
-        }
-
-        // Fetch last 5 Reading/Listening attempts where weakness_breakdown_json IS NULL-free
-        const { data: attempts } = await supabase
-          .from('test_attempts')
-          .select('weakness_breakdown_json')
-          .eq('user_id', user.id)
-          .in('module_type', ['reading', 'listening'])
-          .not('weakness_breakdown_json', 'is', null)
-          .order('completed_at', { ascending: false })
-          .limit(5);
-
-        if (!attempts || attempts.length === 0) {
-          setHasAttempts(false);
-          setLoading(false);
-          return;
-        }
-
-        setHasAttempts(true);
-        const categoryStats: Record<string, { correct: number; total: number }> = {};
-
-        attempts.forEach((att) => {
-          const breakdown = att.weakness_breakdown_json;
-          if (!breakdown || typeof breakdown !== 'object') return;
-
-          for (const [cat, val] of Object.entries(breakdown)) {
-            const data = val as { correct?: number; total?: number };
-            const correct = Number(data?.correct ?? 0);
-            const total = Number(data?.total ?? 0);
-
-            if (!categoryStats[cat]) {
-              categoryStats[cat] = { correct: 0, total: 0 };
-            }
-            categoryStats[cat].correct += correct;
-            categoryStats[cat].total += total;
-          }
-        });
-
-        const list: WeaknessItem[] = Object.entries(categoryStats)
-          .filter(([, stats]) => stats.total > 0)
-          .map(([cat, stats]) => {
-            const accuracy = Math.round((stats.correct / stats.total) * 100);
-            return {
-              category: cat,
-              name: CATEGORY_NAMES[cat] || cat,
-              accuracy,
-              correct: stats.correct,
-              total: stats.total,
-              tip:
-                CATEGORY_TIPS[cat] ||
-                'Review your errors carefully and practice focused question drills for this specific type.',
-            };
-          })
-          .sort((a, b) => a.accuracy - b.accuracy)
-          .slice(0, 3);
-
-        setWeaknesses(list);
-      } catch (err) {
-        console.error('Error loading weakness analytics:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadWeaknesses();
-  }, []);
+export default function WeaknessAnalytics({
+  attempts,
+  loading,
+}: WeaknessAnalyticsProps) {
+  const { hasObjectiveWeaknessData, weaknesses } = useMemo(
+    () => computeWeaknessSummary(attempts),
+    [attempts]
+  );
 
   if (loading) {
     return (
@@ -167,7 +66,7 @@ export default function WeaknessAnalytics() {
 
       {/* Content */}
       <div className="p-5">
-        {!hasAttempts || weaknesses.length === 0 ? (
+        {!hasObjectiveWeaknessData || weaknesses.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-8 text-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
               <HelpCircle className="h-5 w-5" />
@@ -205,7 +104,6 @@ export default function WeaknessAnalytics() {
                   className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4"
                 >
                   <div>
-                    {/* Priority badge & Name */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-background font-mono text-[10px] font-medium text-muted-foreground">
@@ -220,7 +118,6 @@ export default function WeaknessAnalytics() {
                       </Badge>
                     </div>
 
-                    {/* Progress Bar & Counts */}
                     <div className="mt-3.5">
                       <div className="flex justify-between font-mono tabular-nums text-[11px] text-muted-foreground mb-1.5">
                         <span>Accuracy</span>
@@ -236,7 +133,6 @@ export default function WeaknessAnalytics() {
                       </div>
                     </div>
 
-                    {/* Tip */}
                     <div className="mt-3.5 rounded-lg border border-border bg-background p-3">
                       <div className="flex items-start gap-2">
                         <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-500 mt-0.5" />
@@ -247,7 +143,6 @@ export default function WeaknessAnalytics() {
                     </div>
                   </div>
 
-                  {/* Action Button */}
                   <div className="mt-4 pt-3 border-t border-border">
                     <Link
                       href="/tests"

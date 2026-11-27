@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GoogleGenAI } from '@google/genai';
 import { AIWritingEvaluation } from '@/lib/types';
+import { normalizeWritingEvaluation } from '@/lib/ielts-scoring';
 import { getDailyAiLimit, isSubscriptionActive } from '@/lib/utils';
 
 export async function POST(req: NextRequest) {
@@ -99,9 +100,20 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (testRow?.content_json) {
-        const c = testRow.content_json as any;
+        interface RawTaskContext {
+          taskNumber?: number;
+          promptText?: string;
+          prompt?: string;
+          imageDescription?: string;
+        }
+        interface RawWritingJson {
+          tasks?: RawTaskContext[];
+          task1?: RawTaskContext;
+          task2?: RawTaskContext;
+        }
+        const c = testRow.content_json as RawWritingJson;
         const taskObj = Array.isArray(c?.tasks)
-          ? c.tasks.find((t: any) => t.taskNumber === cleanTaskNumber)
+          ? c.tasks.find((t) => t.taskNumber === cleanTaskNumber)
           : cleanTaskNumber === 1
           ? c?.task1
           : c?.task2;
@@ -129,7 +141,7 @@ export async function POST(req: NextRequest) {
     const ai = new GoogleGenAI({ apiKey });
     const candidateModels = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest'];
     let responseText = '';
-    let lastError: any = null;
+    let lastError: unknown = null;
 
     for (const modelName of candidateModels) {
       try {
@@ -168,7 +180,8 @@ ${essay}
 
     let evaluation: AIWritingEvaluation;
     try {
-      evaluation = JSON.parse(responseText);
+      const parsed = JSON.parse(responseText) as AIWritingEvaluation;
+      evaluation = normalizeWritingEvaluation(parsed);
     } catch {
       console.error('Failed to parse Gemini JSON:', responseText);
       return NextResponse.json(
@@ -242,10 +255,10 @@ ${essay}
       ...evaluation,
       attemptId: attempt?.id,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Writing evaluation error:', err);
     return NextResponse.json(
-      { error: err.message || 'Internal server error' },
+      { error: err instanceof Error ? err.message : 'Internal server error' },
       { status: 500 }
     );
   }
