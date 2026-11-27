@@ -3,12 +3,24 @@
 import React, { useEffect, useState, useRef, useMemo, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
-import { useExamStore } from '@/store/useExamStore';
+import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { InsperaFooter } from '@/components/exam/InsperaFooter';
 import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
-import { Volume2, VolumeX, Play, Pause, Lock, Loader2, AlertCircle } from 'lucide-react';
+import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import { appToast } from '@/components/ui/toast';
+import {
+  Volume2,
+  VolumeX,
+  Play,
+  Pause,
+  Lock,
+  Loader2,
+  AlertCircle,
+  ChevronRight,
+  ChevronLeft,
+} from 'lucide-react';
 
 function ListeningExamContent() {
   const params = useParams();
@@ -21,6 +33,7 @@ function ListeningExamContent() {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<number>(1);
+  const [activeSectionIdx, setActiveSectionIdx] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
@@ -35,6 +48,11 @@ function ListeningExamContent() {
   const answers = useExamStore((state) => state.answers);
   const initExam = useExamStore((state) => state.initExam);
   const resetExam = useExamStore((state) => state.resetExam);
+  const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
+  const examTextSize: ExamTextSize = useExamStore((state) => state.examTextSize ?? 'standard');
+
+  const theme = INSPERA_CONTRAST_THEMES[examContrast];
+  const sizeTokens = INSPERA_TEXT_SIZES[examTextSize];
 
   useEffect(() => {
     if (!testId) return;
@@ -63,9 +81,9 @@ function ListeningExamContent() {
           setContent(parsedContent);
           initExam(`${testId}:listening`, 1800);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
-          setErrorMsg(err.message || 'An unexpected error occurred.');
+          setErrorMsg(err instanceof Error ? err.message : 'An unexpected error occurred.');
         }
       } finally {
         if (isMounted) {
@@ -132,7 +150,9 @@ function ListeningExamContent() {
       audioRef.current
         .play()
         .then(() => setIsPlaying(true))
-        .catch((e) => console.error('Audio playback error:', e));
+        .catch(() => {
+          appToast.error('Audio Playback Unavailable', 'Unable to start audio track in this browser.');
+        });
     }
   };
 
@@ -151,12 +171,30 @@ function ListeningExamContent() {
 
   const handleNavigate = (qNum: number) => {
     setCurrentQuestion(qNum);
+
+    if (content?.sections) {
+      const secIdx = content.sections.findIndex((sec) =>
+        sec.questions.some((q) => q.questionNumber === qNum)
+      );
+      if (secIdx !== -1 && secIdx !== activeSectionIdx) {
+        setActiveSectionIdx(secIdx);
+      }
+    }
+
     setTimeout(() => {
       const elem = document.getElementById(`question-${qNum}`);
       if (elem) {
         elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 50);
+    }, 60);
+  };
+
+  const handleSelectPart = (idx: number) => {
+    setActiveSectionIdx(idx);
+    const firstQ = content?.sections?.[idx]?.questions?.[0]?.questionNumber;
+    if (firstQ) {
+      setCurrentQuestion(firstQ);
+    }
   };
 
   const handleSubmit = async () => {
@@ -182,32 +220,41 @@ function ListeningExamContent() {
       startTransition(() => {
         router.push(`/exam/${testId}/results/${data.attemptId}`);
       });
-    } catch (err: any) {
-      alert(`Submission Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to submit Listening test.';
+      appToast.error('Submission Error', msg);
       setIsSubmitting(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="h-[100dvh] w-screen flex flex-col items-center justify-center bg-slate-950 text-white gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-slate-400 text-sm">Loading IELTS Listening Test...</p>
+      <div
+        className={`h-[100dvh] w-screen flex flex-col items-center justify-center gap-3 ${theme.shell}`}
+      >
+        <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
+        <p className={`text-sm font-medium ${theme.mutedText}`}>
+          Loading IELTS Listening Test...
+        </p>
       </div>
     );
   }
 
   if (errorMsg || !content) {
     return (
-      <div className="h-[100dvh] w-screen flex flex-col items-center justify-center bg-slate-950 text-white p-6">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-6 rounded-2xl text-center space-y-4">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
-          <h2 className="text-xl font-bold">Failed to Load Exam</h2>
-          <p className="text-slate-400 text-sm">{errorMsg || 'Test content could not be retrieved.'}</p>
+      <div
+        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+      >
+        <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
+          <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h2 className="text-lg font-bold">Failed to Load Exam</h2>
+          <p className={`text-sm ${theme.mutedText}`}>
+            {errorMsg || 'Test content could not be retrieved.'}
+          </p>
           <button
             type="button"
             onClick={() => router.push('/tests')}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors"
+            className={`px-4 py-2 rounded-[4px] text-sm font-semibold cursor-pointer ${theme.accentButton}`}
           >
             Back to Tests Catalog
           </button>
@@ -216,9 +263,14 @@ function ListeningExamContent() {
     );
   }
 
+  const sections = content.sections || [];
+  const currentSection = sections[activeSectionIdx] || sections[0];
+  const currentRange = footerSections[activeSectionIdx];
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
   return (
-    <div className="h-[100dvh] overflow-hidden flex flex-col bg-slate-100 dark:bg-slate-950 select-none">
-      <MobileExamWarning moduleName="Listening" />
+    <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
+      <MobileExamWarning moduleName="Listening" variant="inspera" />
 
       <InsperaHeader
         testTitle={testTitle}
@@ -227,8 +279,10 @@ function ListeningExamContent() {
         onNavigate={handleNavigate}
       />
 
-      {/* Audio Player Banner */}
-      <div className="bg-slate-900 border-b border-slate-800 text-white px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-sm">
+      {/* Clinical Inspera Audio Bar */}
+      <div
+        className={`px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 ${theme.audioBar}`}
+      >
         {audioUrl ? (
           <audio
             ref={audioRef}
@@ -243,32 +297,48 @@ function ListeningExamContent() {
           />
         ) : null}
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
           <button
             type="button"
             onClick={togglePlayPause}
             disabled={!audioUrl}
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-white transition-colors"
+            aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+            className={`w-8 h-8 rounded-[4px] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer ${theme.accentButton}`}
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
           </button>
-          <div className="font-mono text-xs text-slate-300">
-            <span>{formatAudioTime(currentTime)}</span>
-            <span className="text-slate-500 mx-1">/</span>
-            <span className="text-slate-400">{formatAudioTime(duration || 0)}</span>
+
+          <div className="font-mono tabular-nums text-xs shrink-0">
+            <span className="font-semibold">{formatAudioTime(currentTime)}</span>
+            <span className={`mx-1 ${theme.mutedText}`}>/</span>
+            <span className={theme.mutedText}>{formatAudioTime(duration || 0)}</span>
+          </div>
+
+          {/* Read-only locked progress indicator (no seeking allowed) */}
+          <div
+            aria-hidden="true"
+            className={`hidden sm:block flex-1 h-1.5 rounded-full overflow-hidden border ${theme.border} bg-black/10`}
+          >
+            <div
+              className="h-full bg-[#0052cc] transition-[width] duration-200"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 px-3 py-1 rounded-full font-medium">
-          <Lock className="w-3.5 h-3.5" />
-          <span>CD-IELTS Mode: Audio Seeking Locked</span>
+        <div
+          className={`hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[4px] font-medium ${theme.cardMuted}`}
+        >
+          <Lock className="w-3 h-3 text-amber-600" />
+          <span>CD-IELTS Mode: Seeking Locked</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => handleVolumeChange(volume === 0 ? 1 : 0)}
-            className="text-slate-400 hover:text-white"
+            aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
+            className={`p-1 rounded cursor-pointer ${theme.mutedText}`}
           >
             {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -279,38 +349,99 @@ function ListeningExamContent() {
             step="0.05"
             value={volume}
             onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-            className="w-16 sm:w-24 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
+            aria-label="Audio volume"
+            className="w-16 sm:w-24 h-1.5 rounded-lg cursor-pointer accent-[#0052cc]"
           />
         </div>
       </div>
 
-      {/* Single-Column Questions Main Container */}
-      <main className="flex-1 overflow-y-auto p-3 sm:p-6 md:p-8">
-        <div className="max-w-3xl mx-auto space-y-8 pb-8">
-          {content.sections.map((section) => (
-            <section
-              key={section.sectionNumber}
-              id={`section-${section.sectionNumber}`}
-              className="space-y-4"
-            >
-              <div className="sticky top-0 z-10 py-2.5 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-xs border-b border-slate-300 dark:border-slate-800">
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                  {section.title || `Part ${section.sectionNumber}`}
-                </h2>
-              </div>
-
-              <div className="space-y-4">
-                {section.questions.map((q) => (
-                  <QuestionRenderer
-                    key={q.questionNumber}
-                    question={q}
-                    questionNumber={q.questionNumber}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+      {/* Part 1–4 Switcher Sub-Bar (Synced with Bottom Palette) */}
+      {sections.length > 0 && (
+        <div
+          className={`px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto shrink-0 ${theme.subbar}`}
+        >
+          <div className="flex items-center gap-1.5">
+            {sections.map((sec, idx) => {
+              const range = footerSections[idx];
+              const isSelected = idx === activeSectionIdx;
+              return (
+                <button
+                  key={sec.sectionNumber}
+                  type="button"
+                  onClick={() => handleSelectPart(idx)}
+                  className={`px-3 py-1 rounded-[4px] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    isSelected ? theme.activeTab : theme.idleTab
+                  }`}
+                >
+                  {sec.title || `Part ${sec.sectionNumber}`}
+                  {range ? ` (Q${range.start}–${range.end})` : ''}
+                </button>
+              );
+            })}
+          </div>
+          {currentRange && (
+            <span className={`hidden sm:inline text-xs tabular-nums ${theme.mutedText}`}>
+              Showing Questions {currentRange.start}–{currentRange.end}
+            </span>
+          )}
         </div>
+      )}
+
+      {/* Active Part Questions Surface */}
+      <main className={`flex-1 overflow-y-auto p-3 sm:p-6 md:p-8 ${theme.paneSecondary}`}>
+        {currentSection ? (
+          <div className="max-w-3xl mx-auto space-y-5 pb-10">
+            <div className={`p-4 rounded-[4px] ${theme.card}`}>
+              <div className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${theme.accentText}`}>
+                Listening {currentSection.title || `Part ${currentSection.sectionNumber}`}
+              </div>
+              <h2 className={`font-bold ${sizeTokens.heading}`}>
+                {currentSection.title || `Part ${currentSection.sectionNumber}`}
+                {currentRange ? ` — Questions ${currentRange.start} to ${currentRange.end}` : ''}
+              </h2>
+              {currentSection.passageHtml && (
+                <div
+                  dangerouslySetInnerHTML={{ __html: currentSection.passageHtml }}
+                  className={`mt-2 pt-2 border-t ${theme.border} ${sizeTokens.passage}`}
+                />
+              )}
+            </div>
+
+            <div className="space-y-3">
+              {currentSection.questions.map((q) => (
+                <QuestionRenderer
+                  key={q.questionNumber}
+                  question={q}
+                  questionNumber={q.questionNumber}
+                  isActive={currentQuestion === q.questionNumber}
+                />
+              ))}
+            </div>
+
+            {sections.length > 1 && (
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  disabled={activeSectionIdx <= 0}
+                  onClick={() => handleSelectPart(Math.max(0, activeSectionIdx - 1))}
+                  className={`px-3.5 py-1.5 rounded-[4px] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${theme.secondaryButton}`}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Previous Part
+                </button>
+                <button
+                  type="button"
+                  disabled={activeSectionIdx >= sections.length - 1}
+                  onClick={() => handleSelectPart(Math.min(sections.length - 1, activeSectionIdx + 1))}
+                  className={`px-3.5 py-1.5 rounded-[4px] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${theme.secondaryButton}`}
+                >
+                  Next Part
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
       </main>
 
       <InsperaFooter
@@ -327,8 +458,8 @@ export default function ListeningExamPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+        <div className="flex min-h-screen items-center justify-center bg-[#eef1f5] text-[#111827]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0052cc]" />
         </div>
       }
     >

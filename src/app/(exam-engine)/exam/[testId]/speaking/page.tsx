@@ -5,6 +5,13 @@ import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { AISpeakingEvaluation } from '@/lib/types';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
+import { BrandLogo } from '@/components/brand/BrandLogo';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { appToast } from '@/components/ui/toast';
 import {
   Mic,
   MicOff,
@@ -56,6 +63,33 @@ interface SpeakingContent {
   };
 }
 
+interface BrowserSpeechRecognitionAlternative {
+  transcript: string;
+}
+
+interface BrowserSpeechRecognitionResult {
+  isFinal: boolean;
+  0: BrowserSpeechRecognitionAlternative;
+}
+
+interface BrowserSpeechRecognitionEvent {
+  resultIndex: number;
+  results: ArrayLike<BrowserSpeechRecognitionResult>;
+}
+
+interface BrowserSpeechRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
+
 const DEFAULT_CONTENT: SpeakingContent = {
   part1: {
     topic: 'Hometown & Daily Routine',
@@ -89,6 +123,23 @@ const DEFAULT_CONTENT: SpeakingContent = {
   },
 };
 
+const emptySubscribe = () => () => {};
+
+function getSpeechSupportSnapshot(): boolean {
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+}
+
+function getPhaseStageIndex(phase: SpeakingPhase): number {
+  if (phase === 'PART_1') return 1;
+  if (phase === 'PART_2_PREP' || phase === 'PART_2_SPEAK') return 2;
+  if (phase === 'PART_3') return 3;
+  return 0;
+}
+
 function SpeakingExamContent() {
   const params = useParams();
   const router = useRouter();
@@ -96,18 +147,23 @@ function SpeakingExamContent() {
 
   // Exam Phase State Machine
   const [phase, setPhase] = useState<SpeakingPhase>('INTRO');
-  const [testTitle, setTestTitle] = useState<string>('IELTS Speaking Official Simulator');
+  const [testTitle, setTestTitle] = useState<string>('IELTS Speaking Official Studio');
   const [content, setContent] = useState<SpeakingContent>(DEFAULT_CONTENT);
   const [loading, setLoading] = useState<boolean>(true);
+  const [confirmExitOpen, setConfirmExitOpen] = useState<boolean>(false);
 
-  // Question Iterators
+  // Question Iterators & Timers
   const [currentQIndex, setCurrentQIndex] = useState<number>(0);
   const [prepSecondsLeft, setPrepSecondsLeft] = useState<number>(60);
   const [speakSecondsLeft, setSpeakSecondsLeft] = useState<number>(120);
   const [prepNotes, setPrepNotes] = useState<string>('');
 
   // Audio & Speech Recognition State
-  const [isSpeechSupported, setIsSpeechSupported] = useState<boolean>(true);
+  const isSpeechSupported = React.useSyncExternalStore(
+    emptySubscribe,
+    getSpeechSupportSnapshot,
+    () => true
+  );
   const [isMicActive, setIsMicActive] = useState<boolean>(false);
   const [isExaminerSpeaking, setIsExaminerSpeaking] = useState<boolean>(false);
   const [interimTranscript, setInterimTranscript] = useState<string>('');
@@ -121,19 +177,23 @@ function SpeakingExamContent() {
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
   const [upgradeMessage, setUpgradeMessage] = useState<string>('');
 
-  // Refs for audio media recording & speech recognition
-  const recognitionRef = useRef<any>(null);
+  // Refs for audio recording & speech recognition
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const isRecordingRef = useRef<boolean>(false);
   const activeStreamRef = useRef<MediaStream | null>(null);
+  const currentResponseRef = useRef<string>('');
+
+  // Timer callback refs so effects stay dependency-clean
+  const part2SpeakStartRef = useRef<() => void>(() => {});
+  const part2FinishRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const hasSpeech = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
-      setIsSpeechSupported(Boolean(hasSpeech));
-    }
+    currentResponseRef.current = currentResponse;
+  }, [currentResponse]);
 
+  useEffect(() => {
     async function loadTest() {
       try {
         setLoading(true);
@@ -152,10 +212,10 @@ function SpeakingExamContent() {
           setTestTitle(data.title);
         }
 
-        if (data?.content_json) {
-          const c = data.content_json as any;
-          if (c.part1 && c.part2 && c.part3) {
-            setContent(c as SpeakingContent);
+        if (data?.content_json && typeof data.content_json === 'object') {
+          const parsed = data.content_json as Partial<SpeakingContent>;
+          if (parsed.part1 && parsed.part2 && parsed.part3) {
+            setContent(parsed as SpeakingContent);
           }
         }
       } catch (err) {
@@ -168,7 +228,26 @@ function SpeakingExamContent() {
     loadTest();
 
     return () => {
-      stopRecording();
+      isRecordingRef.current = false;
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (activeStreamRef.current) {
+        activeStreamRef.current.getTracks().forEach((track) => track.stop());
+        activeStreamRef.current = null;
+      }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -230,8 +309,11 @@ function SpeakingExamContent() {
       recorder.start();
       mediaRecorderRef.current = recorder;
 
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const win = window as unknown as {
+        SpeechRecognition?: SpeechRecognitionCtor;
+        webkitSpeechRecognition?: SpeechRecognitionCtor;
+      };
+      const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
 
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
@@ -239,13 +321,13 @@ function SpeakingExamContent() {
         recognition.interimResults = true;
         recognition.lang = 'en-US';
 
-        recognition.onresult = (event: any) => {
+        recognition.onresult = (event: BrowserSpeechRecognitionEvent) => {
           let interim = '';
           let final = '';
 
           for (let i = event.resultIndex; i < event.results.length; ++i) {
             if (event.results[i].isFinal) {
-              final += event.results[i][0].transcript + ' ';
+              final += `${event.results[i][0].transcript} `;
             } else {
               interim += event.results[i][0].transcript;
             }
@@ -257,7 +339,7 @@ function SpeakingExamContent() {
           setInterimTranscript(interim);
         };
 
-        recognition.onerror = (e: any) => {
+        recognition.onerror = (e) => {
           console.warn('Speech recognition status:', e.error);
         };
 
@@ -265,7 +347,9 @@ function SpeakingExamContent() {
           if (isRecordingRef.current) {
             try {
               recognition.start();
-            } catch (_) {}
+            } catch {
+              // ignore restart error
+            }
           }
         };
 
@@ -275,9 +359,12 @@ function SpeakingExamContent() {
 
       isRecordingRef.current = true;
       setIsMicActive(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Microphone initialization error:', err);
-      alert('Microphone access is required for the IELTS Speaking test. Please allow mic permissions.');
+      appToast.error(
+        'Microphone access required',
+        'Please allow microphone permissions in your browser to record IELTS Speaking responses.'
+      );
     }
   };
 
@@ -290,7 +377,9 @@ function SpeakingExamContent() {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch (_) {}
+        } catch {
+          // ignore
+        }
         recognitionRef.current = null;
       }
 
@@ -353,25 +442,6 @@ function SpeakingExamContent() {
     }
   };
 
-  useEffect(() => {
-    let timer: any = null;
-    if (phase === 'PART_2_PREP') {
-      timer = setInterval(() => {
-        setPrepSecondsLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            handleStartPart2Speaking();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [phase]);
-
   const handleStartPart2Speaking = () => {
     setPhase('PART_2_SPEAK');
     setSpeakSecondsLeft(120);
@@ -382,33 +452,15 @@ function SpeakingExamContent() {
     });
   };
 
-  useEffect(() => {
-    let timer: any = null;
-    if (phase === 'PART_2_SPEAK') {
-      timer = setInterval(() => {
-        setSpeakSecondsLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            handleFinishPart2();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [phase]);
-
   const handleFinishPart2 = async () => {
+    const capturedResponse = currentResponseRef.current.trim();
     const audioUrl = await stopRecording();
     const cueCard = content.part2.cueCard;
 
     const newSegment: SpokenSegment = {
       part: 'Part 2: Individual Long Turn',
       question: `${cueCard.title} (${cueCard.prompts.join('; ')})`,
-      response: currentResponse.trim(),
+      response: capturedResponse,
       audioUrl,
     };
 
@@ -419,12 +471,47 @@ function SpeakingExamContent() {
 
     const p3q1 = content.part3.questions[0];
     speakText(
-      `Thank you. We have been discussing an important decision, and I would now like to ask you some more general questions related to this in Part 3. ${p3q1}`,
+      `Thank you. We have been discussing ${content.part2.topic.toLowerCase()}, and I would now like to ask you some more general questions related to this in Part 3. ${p3q1}`,
       () => {
         startRecording();
       }
     );
   };
+
+  useEffect(() => {
+    part2SpeakStartRef.current = handleStartPart2Speaking;
+    part2FinishRef.current = () => {
+      void handleFinishPart2();
+    };
+  });
+
+  useEffect(() => {
+    if (phase !== 'PART_2_PREP') return;
+    let remaining = 60;
+    const interval = setInterval(() => {
+      remaining -= 1;
+      setPrepSecondsLeft(Math.max(0, remaining));
+      if (remaining <= 0) {
+        clearInterval(interval);
+        part2SpeakStartRef.current();
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'PART_2_SPEAK') return;
+    let remaining = 120;
+    const interval = setInterval(() => {
+      remaining -= 1;
+      setSpeakSecondsLeft(Math.max(0, remaining));
+      if (remaining <= 0) {
+        clearInterval(interval);
+        part2FinishRef.current();
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
 
   const handleNextPart3Question = async () => {
     const audioUrl = await stopRecording();
@@ -437,8 +524,7 @@ function SpeakingExamContent() {
       audioUrl,
     };
 
-    const updatedSegments = [...segments, newSegment];
-    setSegments(updatedSegments);
+    setSegments((prev) => [...prev, newSegment]);
     setCurrentResponse('');
 
     const nextIndex = currentQIndex + 1;
@@ -491,124 +577,217 @@ function SpeakingExamContent() {
       if (data.attemptId) {
         setAttemptId(data.attemptId);
       }
-    } catch (err: any) {
-      alert(err.message || 'An error occurred while evaluating speaking attempt.');
+      appToast.success('Evaluation ready', 'Your IELTS Speaking band scorecard is complete.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'An error occurred while evaluating speaking attempt.';
+      appToast.error('Evaluation failed', message);
     } finally {
       setIsGrading(false);
     }
   };
 
+  const handleRequestExit = () => {
+    if (phase === 'INTRO' || phase === 'COMPLETED') {
+      router.push('/tests');
+      return;
+    }
+    setConfirmExitOpen(true);
+  };
+
+  const handleConfirmExit = async () => {
+    await stopRecording();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setConfirmExitOpen(false);
+    router.push('/tests');
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-4">
-        <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
-        <p className="text-sm font-medium text-slate-400">Loading IELTS Speaking Examiner...</p>
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <p className="text-xs font-mono text-muted-foreground">
+          Initializing IELTS Speaking Studio...
+        </p>
       </div>
     );
   }
 
+  const stageIndex = getPhaseStageIndex(phase);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col select-none">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <MobileExamWarning moduleName="Speaking" />
 
-      {/* HEADER BAR */}
-      <header className="h-14 bg-slate-900 border-b border-slate-800 text-white px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <button
+      {/* MINIMALIST VERCEL STUDIO HEADER */}
+      <header className="sticky top-0 z-30 h-14 border-b border-border bg-background/85 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Button
             type="button"
-            onClick={() => router.push('/tests')}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleRequestExit}
             title="Exit to Tests Catalog"
+            aria-label="Exit to Tests Catalog"
           >
             <ArrowLeft className="w-4 h-4" />
-          </button>
-          <span className="font-semibold text-xs sm:text-sm md:text-base text-slate-200 truncate">
+          </Button>
+          <span className="hidden sm:inline">
+            <BrandLogo variant="compact" />
+          </span>
+          <span className="hidden sm:block h-4 w-px bg-border" aria-hidden="true" />
+          <span className="truncate text-xs sm:text-sm font-medium text-foreground">
             {testTitle}
           </span>
         </div>
 
-        {/* Live Mic Indicator */}
-        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-          {isMicActive ? (
-            <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-red-950/80 border border-red-500/50 text-red-400 text-[11px] sm:text-xs font-bold tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              <span>RECORDING</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-400 text-[11px] sm:text-xs font-medium">
-              <MicOff className="w-3.5 h-3.5" />
-              <span>MIC IDLE</span>
-            </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {isExaminerSpeaking && (
+            <Badge variant="info" className="gap-1.5 animate-pulse">
+              <Volume2 className="w-3 h-3" />
+              <span className="hidden sm:inline">Examiner Speaking</span>
+            </Badge>
           )}
 
-          {isExaminerSpeaking && (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-blue-950/80 border border-blue-500/40 text-blue-400 text-[11px] sm:text-xs font-semibold animate-pulse">
-              <Volume2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Examiner Speaking</span>
-            </div>
+          {isMicActive ? (
+            <Badge variant="destructive" className="gap-1.5 font-mono uppercase tracking-wider text-[10px]">
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+              <span>REC</span>
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="gap-1.5 font-mono uppercase tracking-wider text-[10px]">
+              <MicOff className="w-3 h-3" />
+              <span className="hidden xs:inline">MIC IDLE</span>
+            </Badge>
           )}
+
+          <ThemeToggle variant="icon" />
         </div>
       </header>
 
       {/* SPEECH RECOGNITION FALLBACK WARNING */}
       {!isSpeechSupported && (
-        <div className="bg-amber-950/80 border-b border-amber-600/50 px-4 py-2.5 text-amber-200 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+        <div className="border-b border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-xs text-muted-foreground">
+          <div className="mx-auto flex max-w-4xl items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              Your browser doesn&apos;t support Web Speech Recognition. For live transcription, we strongly recommend <strong>Google Chrome</strong> on a PC.
+              Web Speech Recognition is unavailable in this browser. You can still type answers manually below, or use{' '}
+              <strong className="text-foreground">Google Chrome on Desktop</strong> for live transcription.
             </span>
           </div>
         </div>
       )}
 
-      {/* MAIN VIEWPORT */}
-      <main className="flex-1 flex flex-col p-4 sm:p-6 md:p-8 max-w-4xl mx-auto w-full">
+      {/* SUBTLE PART PROGRESS BAR DURING INTERVIEW */}
+      {stageIndex > 0 && (
+        <div className="border-b border-border bg-surface">
+          <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-2 text-[11px] font-mono">
+            {[
+              { idx: 1, label: 'Part 1 · Interview' },
+              { idx: 2, label: 'Part 2 · Cue Card' },
+              { idx: 3, label: 'Part 3 · Discussion' },
+            ].map((s) => {
+              const isCurrent = stageIndex === s.idx;
+              const isDone = stageIndex > s.idx;
+              return (
+                <div
+                  key={s.idx}
+                  className={`flex items-center gap-1.5 ${
+                    isCurrent
+                      ? 'font-semibold text-foreground'
+                      : isDone
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-muted-foreground'
+                  }`}
+                >
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
+                      isCurrent
+                        ? 'border-foreground bg-foreground text-background'
+                        : isDone
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                        : 'border-border'
+                    }`}
+                  >
+                    {isDone ? '✓' : s.idx}
+                  </span>
+                  <span className="hidden sm:inline">{s.label}</span>
+                  <span className="sm:hidden">Part {s.idx}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* MAIN STUDIO VIEWPORT */}
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col p-4 sm:p-6 md:p-8">
         {/* ================= 1. INTRO PHASE ================= */}
         {phase === 'INTRO' && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-6 max-w-2xl mx-auto py-6">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-blue-950/80 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-xl shadow-blue-950/50">
-              <Mic className="w-8 h-8 sm:w-10 sm:h-10" />
+          <div className="mx-auto flex flex-1 max-w-2xl flex-col items-center justify-center space-y-8 py-6 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-surface text-foreground shadow-xs">
+              <Mic className="h-7 w-7" />
             </div>
 
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-slate-800 text-blue-400 border border-slate-700">
-                Official British Council Format
-              </div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white">
-                IELTS Speaking Test Simulator
+              <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
+                British Council Speaking Format
+              </Badge>
+              <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+                IELTS Speaking Studio
               </h1>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-lg mx-auto">
-                This test simulates the real IELTS Speaking interview. Your computer acts as the certified examiner, asking questions aloud and recording your responses with live transcription.
+              <p className="mx-auto max-w-lg text-sm leading-relaxed text-muted-foreground">
+                Realistic 3-part examiner interview with UK voice synthesis, live speech transcription, audio playback, and instant Band 9 rubric evaluation.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full text-left text-xs">
-              <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                <span className="font-bold text-blue-400 block uppercase">Part 1 (4–5 mins)</span>
-                <p className="text-slate-300">Introduction &amp; familiar everyday topics.</p>
-              </div>
-              <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                <span className="font-bold text-blue-400 block uppercase">Part 2 (3–4 mins)</span>
-                <p className="text-slate-300">Cue card talk with 1 min prep &amp; 2 mins speaking.</p>
-              </div>
-              <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                <span className="font-bold text-blue-400 block uppercase">Part 3 (4–5 mins)</span>
-                <p className="text-slate-300">Two-way in-depth analytical discussion.</p>
-              </div>
+            <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+              <Card>
+                <CardContent className="p-4 space-y-1.5">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                    Part 1 · 4–5 min
+                  </span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Introduction and interview covering everyday topics.
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 space-y-1.5">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                    Part 2 · 3–4 min
+                  </span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Cue card talk with 1-minute prep timer and 2-minute long turn.
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 space-y-1.5">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                    Part 3 · 4–5 min
+                  </span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Two-way analytical discussion expanding Part 2 themes.
+                  </p>
+                </CardContent>
+              </Card>
             </div>
 
-            <div className="pt-2 w-full max-w-xs">
-              <button
+            <div className="w-full max-w-xs space-y-2.5">
+              <Button
                 type="button"
+                size="lg"
                 onClick={handleStartExam}
-                className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer text-sm"
+                className="w-full gap-2"
               >
                 <span>Start Speaking Exam</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
-              <p className="text-[11px] text-slate-500 mt-2">
-                Make sure you are in a quiet room and your microphone is enabled.
+              </Button>
+              <p className="text-[11px] text-muted-foreground">
+                Ensure you are in a quiet space with your microphone allowed.
               </p>
             </div>
           </div>
@@ -616,86 +795,95 @@ function SpeakingExamContent() {
 
         {/* ================= 2. PART 1: INTERVIEW ================= */}
         {phase === 'PART_1' && (
-          <div className="flex-1 flex flex-col justify-between space-y-6">
+          <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-400">
-                  Part 1: Interview &bull; Question {currentQIndex + 1} of{' '}
-                  {content.part1.questions.length}
+                <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
+                  Part 1 · Question {currentQIndex + 1} of {content.part1.questions.length}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  Topic: <span className="font-medium text-foreground">{content.part1.topic}</span>
                 </span>
-                <span className="text-xs text-slate-400">Topic: {content.part1.topic}</span>
               </div>
 
-              <div className="p-5 sm:p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 mt-1">
-                    <Volume2 className="w-5 h-5" />
+              <Card>
+                <CardContent className="space-y-4 p-6 sm:p-8">
+                  <div className="flex items-start gap-3.5">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
+                      <Volume2 className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Examiner Question
+                      </span>
+                      <h2 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground leading-snug">
+                        &ldquo;{content.part1.questions[currentQIndex]}&rdquo;
+                      </h2>
+                    </div>
                   </div>
+
                   <div>
-                    <span className="text-xs font-semibold text-slate-400 block mb-1">
-                      Examiner:
-                    </span>
-                    <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white leading-relaxed">
-                      &quot;{content.part1.questions[currentQIndex]}&quot;
-                    </h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => speakText(content.part1.questions[currentQIndex])}
+                      className="gap-1.5"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>Repeat Question</span>
+                    </Button>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
 
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => speakText(content.part1.questions[currentQIndex])}
-                    className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    Repeat Question
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 bg-slate-900/60 border border-slate-800 rounded-xl space-y-2 min-h-[160px] flex flex-col">
-                <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
-                  <span className="font-semibold uppercase tracking-wider">Candidate Live Transcript</span>
-                  {isMicActive && (
-                    <span className="text-emerald-400 flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                      Listening...
+              <Card className="bg-surface">
+                <CardContent className="flex min-h-[168px] flex-col space-y-3 p-5">
+                  <div className="flex items-center justify-between border-b border-border pb-2.5 text-xs">
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Candidate Live Transcript
                     </span>
-                  )}
-                </div>
+                    {isMicActive && (
+                      <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                        Listening...
+                      </span>
+                    )}
+                  </div>
 
-                <div className="flex-1 text-sm sm:text-base text-slate-200 leading-relaxed font-sans select-text pt-2">
-                  {!isSpeechSupported ? (
-                    <textarea
-                      rows={4}
-                      value={currentResponse}
-                      onChange={(e) => setCurrentResponse(e.target.value)}
-                      placeholder="Speech recognition is unavailable in this browser. Type your spoken response here so the AI Examiner can grade it..."
-                      className="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white focus:border-blue-500 focus:outline-none"
-                    />
-                  ) : currentResponse ? (
-                    <span>{currentResponse}</span>
-                  ) : (
-                    <span className="text-slate-500 italic">
-                      Start speaking your answer... Live transcription will appear here.
-                    </span>
-                  )}
-                  {interimTranscript && (
-                    <span className="text-slate-400 italic"> {interimTranscript}</span>
-                  )}
-                </div>
-              </div>
+                  <div className="flex-1 text-sm sm:text-base leading-relaxed text-foreground">
+                    {!isSpeechSupported ? (
+                      <textarea
+                        rows={4}
+                        value={currentResponse}
+                        onChange={(e) => setCurrentResponse(e.target.value)}
+                        placeholder="Type your spoken response here so the AI Examiner can grade it..."
+                        className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    ) : currentResponse ? (
+                      <span>{currentResponse}</span>
+                    ) : (
+                      <span className="italic text-muted-foreground">
+                        Start speaking your answer—live transcription appears here.
+                      </span>
+                    )}
+                    {interimTranscript && (
+                      <span className="italic text-muted-foreground"> {interimTranscript}</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-800">
-              <span className="text-xs text-slate-400">
-                Aim for 3–4 full sentences per question.
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+              <span className="text-xs text-muted-foreground">
+                Aim for 3–4 full, natural sentences per Part 1 question.
               </span>
 
-              <button
+              <Button
                 type="button"
                 onClick={handleNextPart1Question}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full sm:w-auto gap-1.5"
               >
                 <span>
                   {currentQIndex + 1 < content.part1.questions.length
@@ -703,88 +891,88 @@ function SpeakingExamContent() {
                     : 'Proceed to Part 2'}
                 </span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {/* ================= 3. PART 2 PREP: 60 SECONDS ================= */}
         {phase === 'PART_2_PREP' && (
-          <div className="flex-1 flex flex-col justify-between space-y-6">
+          <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                  Part 2: Preparation Time (1 Minute)
-                </span>
-                <div className="flex items-center gap-2 text-amber-400 font-mono font-bold text-sm bg-amber-950/60 px-3 py-1 rounded-lg border border-amber-500/40">
-                  <Clock className="w-4 h-4" />
+              <div className="flex items-center justify-between gap-3">
+                <Badge variant="warning" className="font-mono uppercase tracking-wider text-[11px]">
+                  Part 2 · Preparation Time (1 Minute)
+                </Badge>
+                <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono tabular-nums text-sm font-semibold text-amber-700 dark:text-amber-300">
+                  <Clock className="h-3.5 w-3.5" />
                   <span>00:{String(prepSecondsLeft).padStart(2, '0')}</span>
                 </div>
               </div>
 
-              <div className="p-5 sm:p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-                <div className="border-b border-slate-800 pb-3">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold block mb-1">
-                    Candidate Task Card
-                  </span>
-                  <h2 className="text-lg sm:text-xl md:text-2xl font-black text-white">
-                    {content.part2.cueCard.title}
-                  </h2>
-                </div>
+              <Card>
+                <CardContent className="space-y-4 p-6 sm:p-8">
+                  <div className="border-b border-border pb-3.5 space-y-1">
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Candidate Cue Card
+                    </span>
+                    <h2 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground">
+                      {content.part2.cueCard.title}
+                    </h2>
+                  </div>
 
-                <div className="space-y-2 text-sm text-slate-300">
-                  <p className="font-semibold text-slate-200">You should say:</p>
-                  <ul className="list-disc list-inside space-y-1.5 pl-2 text-slate-300">
-                    {content.part2.cueCard.prompts.map((p, idx) => (
-                      <li key={idx}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
+                  <div className="space-y-2 text-sm">
+                    <p className="font-medium text-foreground">You should say:</p>
+                    <ul className="list-inside list-disc space-y-1.5 pl-1 text-muted-foreground">
+                      {content.part2.cueCard.prompts.map((p, idx) => (
+                        <li key={idx}>{p}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </CardContent>
+              </Card>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-semibold uppercase tracking-wider">
-                    Candidate Scratchpad (Rough Notes)
-                  </span>
-                  <span>Microphone is OFF</span>
+                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                  <span className="uppercase tracking-wider">Candidate Scratchpad (Rough Notes)</span>
+                  <span>Microphone OFF during prep</span>
                 </div>
                 <textarea
                   value={prepNotes}
                   onChange={(e) => setPrepNotes(e.target.value)}
-                  placeholder="Type rough keywords and bullet points here to structure your 2-minute response..."
-                  className="w-full h-32 bg-slate-900 text-slate-100 rounded-xl p-4 text-sm border border-slate-800 focus:border-blue-500 focus:outline-none resize-none font-mono"
+                  placeholder="Jot keywords and bullet points to structure your 2-minute talk..."
+                  className="h-32 w-full resize-none rounded-lg border border-input bg-surface p-4 font-mono text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-800">
-              <span className="text-xs text-slate-400">
-                You will speak continuously for up to 2 minutes when the timer ends.
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+              <span className="text-xs text-muted-foreground">
+                Speaking starts automatically when the 60-second prep timer reaches 00:00.
               </span>
 
-              <button
+              <Button
                 type="button"
                 onClick={handleStartPart2Speaking}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full sm:w-auto gap-1.5"
               >
-                <span>I&apos;m Ready &bull; Start Speaking Now</span>
+                <span>I&apos;m Ready · Start Speaking</span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {/* ================= 4. PART 2 SPEAK: 2 MINUTES ================= */}
         {phase === 'PART_2_SPEAK' && (
-          <div className="flex-1 flex flex-col justify-between space-y-6">
+          <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Part 2: Long Turn &bull; Speaking Time
-                </span>
-                <div className="flex items-center gap-2 text-emerald-400 font-mono font-bold text-sm bg-emerald-950/60 px-3 py-1 rounded-lg border border-emerald-500/40">
-                  <Clock className="w-4 h-4" />
+              <div className="flex items-center justify-between gap-3">
+                <Badge variant="success" className="font-mono uppercase tracking-wider text-[11px]">
+                  Part 2 · Long Turn Speaking
+                </Badge>
+                <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono tabular-nums text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                  <Clock className="h-3.5 w-3.5" />
                   <span>
                     {Math.floor(speakSecondsLeft / 60)}:
                     {String(speakSecondsLeft % 60).padStart(2, '0')}
@@ -792,164 +980,186 @@ function SpeakingExamContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-5 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold block">
-                    Cue Card Reference
-                  </span>
-                  <h3 className="text-base font-bold text-white">
-                    {content.part2.cueCard.title}
-                  </h3>
-                  <ul className="list-disc list-inside space-y-1 text-xs text-slate-300 pl-1">
-                    {content.part2.cueCard.prompts.map((p, idx) => (
-                      <li key={idx}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Card>
+                  <CardContent className="space-y-2.5 p-5">
+                    <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Cue Card Reference
+                    </span>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {content.part2.cueCard.title}
+                    </h3>
+                    <ul className="list-inside list-disc space-y-1 pl-1 text-xs text-muted-foreground">
+                      {content.part2.cueCard.prompts.map((p, idx) => (
+                        <li key={idx}>{p}</li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
 
-                <div className="p-5 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
-                  <span className="text-xs uppercase tracking-wider text-slate-400 font-bold block">
-                    Your Prepared Notes
-                  </span>
-                  <div className="text-xs font-mono text-slate-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
-                    {prepNotes ? prepNotes : <span className="text-slate-500 italic">No notes written.</span>}
+                <Card>
+                  <CardContent className="space-y-2.5 p-5">
+                    <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Your Prepared Notes
+                    </span>
+                    <div className="max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-xs text-foreground">
+                      {prepNotes ? (
+                        prepNotes
+                      ) : (
+                        <span className="italic text-muted-foreground">No notes entered.</span>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card className="bg-surface">
+                <CardContent className="flex min-h-[168px] flex-col space-y-3 p-5">
+                  <div className="flex items-center justify-between border-b border-border pb-2.5 text-xs">
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Candidate Live Transcript
+                    </span>
+                    {isMicActive && (
+                      <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                        Recording Spoken Turn...
+                      </span>
+                    )}
                   </div>
-                </div>
-              </div>
 
-              <div className="p-4 sm:p-5 bg-slate-900/60 border border-slate-800 rounded-xl space-y-2 min-h-[160px] flex flex-col">
-                <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
-                  <span className="font-semibold uppercase tracking-wider">Candidate Live Transcript</span>
-                  {isMicActive && (
-                    <span className="text-red-400 flex items-center gap-1.5 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                      Recording Spoken Turn...
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex-1 text-sm sm:text-base text-slate-200 leading-relaxed font-sans select-text pt-2">
-                  {!isSpeechSupported ? (
-                    <textarea
-                      rows={4}
-                      value={currentResponse}
-                      onChange={(e) => setCurrentResponse(e.target.value)}
-                      placeholder="Type your Part 2 response here..."
-                      className="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white focus:border-blue-500 focus:outline-none"
-                    />
-                  ) : currentResponse ? (
-                    <span>{currentResponse}</span>
-                  ) : (
-                    <span className="text-slate-500 italic">
-                      Speak clearly into your microphone... Your 2-minute talk is being recorded.
-                    </span>
-                  )}
-                  {interimTranscript && (
-                    <span className="text-slate-400 italic"> {interimTranscript}</span>
-                  )}
-                </div>
-              </div>
+                  <div className="flex-1 text-sm sm:text-base leading-relaxed text-foreground">
+                    {!isSpeechSupported ? (
+                      <textarea
+                        rows={4}
+                        value={currentResponse}
+                        onChange={(e) => setCurrentResponse(e.target.value)}
+                        placeholder="Type your Part 2 response here..."
+                        className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    ) : currentResponse ? (
+                      <span>{currentResponse}</span>
+                    ) : (
+                      <span className="italic text-muted-foreground">
+                        Speak clearly into your microphone—your 2-minute long turn is recording.
+                      </span>
+                    )}
+                    {interimTranscript && (
+                      <span className="italic text-muted-foreground"> {interimTranscript}</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-800">
-              <span className="text-xs text-slate-400">
-                Recording auto-stops when the 2-minute timer reaches 00:00.
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+              <span className="text-xs text-muted-foreground">
+                Recording stops automatically at 0:00, or advance early below.
               </span>
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={handleFinishPart2}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full sm:w-auto gap-1.5"
               >
                 <span>Done Speaking (Advance to Part 3)</span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {/* ================= 5. PART 3: DISCUSSION ================= */}
         {phase === 'PART_3' && (
-          <div className="flex-1 flex flex-col justify-between space-y-6">
+          <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-400">
-                  Part 3: Discussion &bull; Question {currentQIndex + 1} of{' '}
-                  {content.part3.questions.length}
+                <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
+                  Part 3 · Question {currentQIndex + 1} of {content.part3.questions.length}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  Topic: <span className="font-medium text-foreground">{content.part3.topic}</span>
                 </span>
-                <span className="text-xs text-slate-400">Topic: {content.part3.topic}</span>
               </div>
 
-              <div className="p-5 sm:p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl space-y-4">
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0 mt-1">
-                    <Volume2 className="w-5 h-5" />
+              <Card>
+                <CardContent className="space-y-4 p-6 sm:p-8">
+                  <div className="flex items-start gap-3.5">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
+                      <Volume2 className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Examiner Discussion Prompt
+                      </span>
+                      <h2 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground leading-snug">
+                        &ldquo;{content.part3.questions[currentQIndex]}&rdquo;
+                      </h2>
+                    </div>
                   </div>
+
                   <div>
-                    <span className="text-xs font-semibold text-slate-400 block mb-1">
-                      Examiner:
-                    </span>
-                    <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white leading-relaxed">
-                      &quot;{content.part3.questions[currentQIndex]}&quot;
-                    </h2>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => speakText(content.part3.questions[currentQIndex])}
+                      className="gap-1.5"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span>Repeat Question</span>
+                    </Button>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
 
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => speakText(content.part3.questions[currentQIndex])}
-                    className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 font-medium"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    Repeat Question
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 bg-slate-900/60 border border-slate-800 rounded-xl space-y-2 min-h-[160px] flex flex-col">
-                <div className="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800/80">
-                  <span className="font-semibold uppercase tracking-wider">Candidate Live Transcript</span>
-                  {isMicActive && (
-                    <span className="text-emerald-400 flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                      Listening...
+              <Card className="bg-surface">
+                <CardContent className="flex min-h-[168px] flex-col space-y-3 p-5">
+                  <div className="flex items-center justify-between border-b border-border pb-2.5 text-xs">
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Candidate Live Transcript
                     </span>
-                  )}
-                </div>
+                    {isMicActive && (
+                      <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                        Listening...
+                      </span>
+                    )}
+                  </div>
 
-                <div className="flex-1 text-sm sm:text-base text-slate-200 leading-relaxed font-sans select-text pt-2">
-                  {!isSpeechSupported ? (
-                    <textarea
-                      rows={4}
-                      value={currentResponse}
-                      onChange={(e) => setCurrentResponse(e.target.value)}
-                      placeholder="Type your Part 3 response here..."
-                      className="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white focus:border-blue-500 focus:outline-none"
-                    />
-                  ) : currentResponse ? (
-                    <span>{currentResponse}</span>
-                  ) : (
-                    <span className="text-slate-500 italic">
-                      Start speaking your analytical answer...
-                    </span>
-                  )}
-                  {interimTranscript && (
-                    <span className="text-slate-400 italic"> {interimTranscript}</span>
-                  )}
-                </div>
-              </div>
+                  <div className="flex-1 text-sm sm:text-base leading-relaxed text-foreground">
+                    {!isSpeechSupported ? (
+                      <textarea
+                        rows={4}
+                        value={currentResponse}
+                        onChange={(e) => setCurrentResponse(e.target.value)}
+                        placeholder="Type your Part 3 response here..."
+                        className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    ) : currentResponse ? (
+                      <span>{currentResponse}</span>
+                    ) : (
+                      <span className="italic text-muted-foreground">
+                        Start speaking your analytical answer...
+                      </span>
+                    )}
+                    {interimTranscript && (
+                      <span className="italic text-muted-foreground"> {interimTranscript}</span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-800">
-              <span className="text-xs text-slate-400">
-                Provide reasoned arguments and illustrative examples.
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+              <span className="text-xs text-muted-foreground">
+                Provide reasoned arguments and real-world examples.
               </span>
 
-              <button
+              <Button
                 type="button"
                 onClick={handleNextPart3Question}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-md flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full sm:w-auto gap-1.5"
               >
                 <span>
                   {currentQIndex + 1 < content.part3.questions.length
@@ -957,269 +1167,242 @@ function SpeakingExamContent() {
                     : 'Complete Speaking Exam'}
                 </span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {/* ================= 6. COMPLETED & AI REPORT CARD ================= */}
         {phase === 'COMPLETED' && (
-          <div className="flex-1 space-y-8 select-text pb-12">
+          <div className="flex-1 space-y-6 pb-12">
             {!evaluation ? (
               <div className="space-y-6">
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6">
-                  <div className="space-y-2 text-center sm:text-left">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-slate-800 text-emerald-400 border border-slate-700">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Interview Completed
+                <Card>
+                  <CardContent className="flex flex-col items-center justify-between gap-6 p-6 sm:flex-row sm:p-8">
+                    <div className="space-y-2 text-center sm:text-left">
+                      <Badge variant="success" className="gap-1.5 font-mono uppercase tracking-wider text-[11px]">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Interview Completed
+                      </Badge>
+                      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                        Full Speaking Transcript Summary
+                      </h1>
+                      <p className="max-w-xl text-xs sm:text-sm text-muted-foreground">
+                        Review your transcribed turns and play back recordings below before submitting for AI examiner grading.
+                      </p>
                     </div>
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white">
-                      Full Speaking Transcript Summary
-                    </h1>
-                    <p className="text-xs sm:text-sm text-slate-400">
-                      Review your transcribed spoken responses and listen to audio recordings below before submitting for certified AI examiner evaluation.
-                    </p>
-                  </div>
 
-                  <button
-                    type="button"
-                    disabled={isGrading}
-                    onClick={handleGetAIFeedback}
-                    className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 text-white shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0"
-                  >
-                    {isGrading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Evaluating Fluency &amp; Band...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4 text-blue-200" />
-                        <span>Get Instant AI Feedback</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                    <Button
+                      type="button"
+                      size="lg"
+                      loading={isGrading}
+                      disabled={isGrading}
+                      onClick={handleGetAIFeedback}
+                      className="w-full sm:w-auto shrink-0 gap-2"
+                    >
+                      {!isGrading && <Sparkles className="h-4 w-4" />}
+                      <span>
+                        {isGrading ? 'Evaluating Band Score...' : 'Get Instant AI Feedback'}
+                      </span>
+                    </Button>
+                  </CardContent>
+                </Card>
 
                 <div className="space-y-4">
                   {segments.map((seg, idx) => (
-                    <div
-                      key={idx}
-                      className="p-5 bg-slate-900 border border-slate-800 rounded-xl space-y-3"
-                    >
-                      <div className="flex items-center justify-between text-xs text-slate-400">
-                        <span className="font-bold text-blue-400 uppercase tracking-wider">
-                          {seg.part}
-                        </span>
-                        <span>Item #{idx + 1}</span>
-                      </div>
-
-                      <div className="text-sm font-semibold text-white">
-                        Q: {seg.question}
-                      </div>
-
-                      <div className="p-3.5 bg-slate-950/80 rounded-lg border border-slate-800/80 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        {seg.response || (
-                          <span className="text-slate-500 italic">(No response transcribed)</span>
-                        )}
-                      </div>
-
-                      {seg.audioUrl && (
-                        <div className="pt-1">
-                          <audio
-                            controls
-                            src={seg.audioUrl}
-                            className="w-full h-8 rounded-lg opacity-80 hover:opacity-100 transition-opacity"
-                          />
+                    <Card key={idx}>
+                      <CardContent className="space-y-3 p-5">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                            {seg.part}
+                          </Badge>
+                          <span className="font-mono tabular-nums">Turn #{idx + 1}</span>
                         </div>
-                      )}
-                    </div>
+
+                        <div className="text-sm font-medium text-foreground">Q: {seg.question}</div>
+
+                        <div className="rounded-lg border border-border bg-surface p-3.5 text-xs sm:text-sm leading-relaxed text-foreground">
+                          {seg.response || (
+                            <span className="italic text-muted-foreground">
+                              (No response transcribed)
+                            </span>
+                          )}
+                        </div>
+
+                        {seg.audioUrl && (
+                          <div className="pt-1">
+                            <audio controls src={seg.audioUrl} className="h-9 w-full rounded-md" />
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
                   ))}
                 </div>
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-                  <div className="space-y-2 text-center md:text-left">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-slate-800 text-blue-400 border border-slate-700">
-                      <Award className="w-3.5 h-3.5" />
-                      Official IELTS Speaking Band Assessment
+                <Card>
+                  <CardContent className="flex flex-col items-center justify-between gap-6 p-6 sm:p-8 md:flex-row">
+                    <div className="space-y-2 text-center md:text-left">
+                      <Badge variant="outline" className="gap-1.5 font-mono uppercase tracking-wider text-[11px]">
+                        <Award className="h-3 w-3" />
+                        IELTS Speaking Band Evaluation
+                      </Badge>
+                      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                        Examiner Speaking Scorecard
+                      </h1>
+                      <p className="text-xs sm:text-sm text-muted-foreground">
+                        Words Spoken:{' '}
+                        <strong className="font-mono tabular-nums text-foreground">
+                          {evaluation.wordCount}
+                        </strong>{' '}
+                        &bull; Filler Words Detected:{' '}
+                        <strong className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                          {evaluation.fillerWordsDetected?.length || 0}
+                        </strong>
+                      </p>
                     </div>
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white">
-                      Examiner Speaking Evaluation
-                    </h1>
-                    <p className="text-xs sm:text-sm text-slate-400">
-                      Total Words Spoken: <strong className="text-white">{evaluation.wordCount}</strong> &bull; Filler
-                      Words Detected:{' '}
-                      <strong className="text-amber-400">
-                        {evaluation.fillerWordsDetected?.length || 0}
-                      </strong>
-                    </p>
-                  </div>
 
-                  <div className="flex flex-col items-center justify-center">
-                    <div
-                      className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 flex flex-col items-center justify-center shadow-lg ${
-                        evaluation.overallBand >= 7.0
-                          ? 'border-emerald-500 bg-emerald-950/40 text-emerald-400'
-                          : evaluation.overallBand >= 6.0
-                          ? 'border-amber-500 bg-amber-950/40 text-amber-400'
-                          : 'border-rose-500 bg-rose-950/40 text-rose-400'
-                      }`}
-                    >
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Band
-                      </span>
-                      <span className="text-3xl sm:text-4xl font-black">
-                        {evaluation.overallBand.toFixed(1)}
+                    <div className="flex flex-col items-center">
+                      <div
+                        className={`flex h-24 w-24 sm:h-28 sm:w-28 flex-col items-center justify-center rounded-2xl border ${
+                          evaluation.overallBand >= 7.0
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : evaluation.overallBand >= 6.0
+                            ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                            : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider opacity-80">
+                          Band
+                        </span>
+                        <span className="font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight">
+                          {evaluation.overallBand.toFixed(1)}
+                        </span>
+                      </div>
+                      <span className="mt-1.5 font-mono text-[11px] text-muted-foreground">
+                        Overall Band
                       </span>
                     </div>
-                    <span className="text-xs text-slate-400 mt-2 font-medium">Overall Score</span>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Fluency &amp; Coherence
-                      </span>
-                      <span className="text-lg font-black text-blue-400">
-                        {evaluation.fluencyCoherence?.band?.toFixed(1) || 'N/A'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {evaluation.fluencyCoherence?.feedback}
-                    </p>
-                  </div>
-
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Lexical Resource
-                      </span>
-                      <span className="text-lg font-black text-blue-400">
-                        {evaluation.lexicalResource?.band?.toFixed(1) || 'N/A'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {evaluation.lexicalResource?.feedback}
-                    </p>
-                  </div>
-
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Grammatical Range
-                      </span>
-                      <span className="text-lg font-black text-blue-400">
-                        {evaluation.grammaticalRange?.band?.toFixed(1) || 'N/A'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {evaluation.grammaticalRange?.feedback}
-                    </p>
-                  </div>
-
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        Pronunciation
-                      </span>
-                      <span className="text-lg font-black text-blue-400">
-                        {evaluation.pronunciation?.band?.toFixed(1) || 'N/A'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {evaluation.pronunciation?.feedback}
-                    </p>
-                  </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {(
+                    [
+                      { label: 'Fluency & Coherence', metric: evaluation.fluencyCoherence },
+                      { label: 'Lexical Resource', metric: evaluation.lexicalResource },
+                      { label: 'Grammatical Range', metric: evaluation.grammaticalRange },
+                      { label: 'Pronunciation', metric: evaluation.pronunciation },
+                    ] as const
+                  ).map((item) => (
+                    <Card key={item.label}>
+                      <CardContent className="space-y-2 p-5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            {item.label}
+                          </span>
+                          <span className="font-mono tabular-nums text-lg font-semibold text-foreground">
+                            {item.metric?.band?.toFixed(1) || 'N/A'}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {item.metric?.feedback}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
 
                 {evaluation.fillerWordsDetected && evaluation.fillerWordsDetected.length > 0 && (
-                  <div className="p-5 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4" />
-                      Filler Words Detected &bull; Practice Pausing Silently
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                      {evaluation.fillerWordsDetected.map((w, idx) => (
-                        <span
-                          key={idx}
-                          className="px-3 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 text-xs font-mono font-semibold"
-                        >
-                          &quot;{w}&quot;
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                  <Card>
+                    <CardContent className="space-y-3 p-5">
+                      <h3 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>Filler Words Detected · Practice Pausing Silently</span>
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {evaluation.fillerWordsDetected.map((w, idx) => (
+                          <Badge key={idx} variant="warning" className="font-mono">
+                            &ldquo;{w}&rdquo;
+                          </Badge>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
                 )}
 
                 {evaluation.modelAnswerExcerpt && (
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6 space-y-3">
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      <BookOpen className="w-5 h-5 text-blue-400" />
-                      Examiner&apos;s Band 8.5+ Spoken Model Excerpt
-                    </h3>
-                    <div className="p-4 bg-slate-950/80 rounded-lg border border-slate-800 text-slate-300 text-sm leading-relaxed whitespace-pre-wrap font-serif">
-                      {evaluation.modelAnswerExcerpt}
-                    </div>
-                  </div>
+                  <Card>
+                    <CardHeader className="border-b border-border pb-4">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <BookOpen className="h-4 w-4 text-foreground" />
+                        <span>Band 8.5+ Spoken Model Excerpt</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-5">
+                      <div className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-4 text-sm leading-relaxed text-foreground">
+                        {evaluation.modelAnswerExcerpt}
+                      </div>
+                    </CardContent>
+                  </Card>
                 )}
 
                 {evaluation.actionableNextSteps && evaluation.actionableNextSteps.length > 0 && (
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                      Actionable Steps to Reach Your Target Speaking Band
-                    </h3>
-                    <div className="space-y-2.5">
+                  <Card>
+                    <CardHeader className="border-b border-border pb-4">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <span>Actionable Next Steps</span>
+                      </CardTitle>
+                      <CardDescription>
+                        Focused habits to lift your next Speaking interview band.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5 p-5">
                       {evaluation.actionableNextSteps.map((step, idx) => (
                         <div
                           key={idx}
-                          className="p-3 bg-slate-950/70 rounded-lg border border-slate-800/60 flex items-start gap-3 text-xs sm:text-sm text-slate-300"
+                          className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3 text-xs sm:text-sm text-foreground"
                         >
-                          <span className="w-5 h-5 rounded-full bg-blue-950 border border-blue-600/40 text-blue-400 flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-card font-mono tabular-nums text-[11px] font-semibold text-foreground">
                             {idx + 1}
                           </span>
-                          <span className="leading-relaxed">{step}</span>
+                          <span className="leading-relaxed text-muted-foreground">{step}</span>
                         </div>
                       ))}
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
                 )}
 
-                <div className="pt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800">
-                  <button
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => {
                       setEvaluation(null);
                       setPhase('INTRO');
                     }}
-                    className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white transition-colors"
                   >
                     Practice Another Topic
-                  </button>
+                  </Button>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {attemptId && (
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        className="gap-1.5"
                         onClick={() => router.push(`/exam/${testId}/results/${attemptId}`)}
-                        className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-blue-400 hover:text-blue-300 flex items-center gap-2 transition-colors"
                       >
-                        View Official Report
-                        <ExternalLink className="w-4 h-4" />
-                      </button>
+                        <span>View Official Report</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Button>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => router.push('/dashboard')}
-                      className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors"
-                    >
+                    <Button type="button" onClick={() => router.push('/dashboard')}>
                       Return to Dashboard
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -1228,47 +1411,72 @@ function SpeakingExamContent() {
         )}
       </main>
 
+      {/* EXIT CONFIRMATION DIALOG */}
+      <ConfirmDialog
+        open={confirmExitOpen}
+        onOpenChange={setConfirmExitOpen}
+        title="Leave Speaking Interview?"
+        description="Your current speaking interview is still in progress. Leaving now will discard your unsubmitted voice segments."
+        confirmLabel="Leave Studio"
+        cancelLabel="Stay in Interview"
+        variant="destructive"
+        onConfirm={handleConfirmExit}
+      />
+
       {/* UPGRADE MODAL (403 RATE LIMIT) */}
       {showUpgradeModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-white shadow-2xl space-y-5">
-            <div className="w-12 h-12 rounded-2xl bg-amber-950/80 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto">
-              <Lock className="w-6 h-6" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="speaking-upgrade-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md space-y-5 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Lock className="h-5 w-5" />
             </div>
 
-            <div className="text-center space-y-2">
-              <h3 className="text-xl font-bold text-white">AI Grading Limit Reached</h3>
-              <p className="text-sm text-slate-300 leading-relaxed">{upgradeMessage}</p>
+            <div className="space-y-1.5 text-center">
+              <h3
+                id="speaking-upgrade-title"
+                className="text-lg font-semibold tracking-tight text-foreground"
+              >
+                AI Grading Limit Reached
+              </h3>
+              <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                {upgradeMessage}
+              </p>
             </div>
 
-            <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 text-xs space-y-2 text-slate-300">
-              <span className="font-bold text-white block uppercase tracking-wider">
-                Unlock Pro Features:
+            <div className="space-y-2 rounded-lg border border-border bg-surface p-4 text-xs text-muted-foreground">
+              <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-foreground">
+                Included with Pro
               </span>
-              <ul className="space-y-1.5 list-disc list-inside">
+              <ul className="list-inside list-disc space-y-1">
                 <li>Higher daily AI Speaking &amp; Writing evaluations</li>
-                <li>Live pronunciation &amp; fluency feedback</li>
-                <li>Direct bKash / Nagad checkout</li>
-                <li>Full mock tests and Cambridge Grader</li>
+                <li>Detailed fluency &amp; pronunciation rubric feedback</li>
+                <li>Direct bKash &amp; Nagad checkout</li>
+                <li>All Inspera mock tests &amp; Cambridge Graders</li>
               </ul>
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
-              <button
+            <div className="flex items-center gap-2.5 pt-1">
+              <Button
                 type="button"
+                variant="outline"
+                className="w-1/2"
                 onClick={() => setShowUpgradeModal(false)}
-                className="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition-colors"
               >
                 Close
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                className="w-1/2 gap-1.5"
                 onClick={() => router.push('/pricing')}
-                className="w-1/2 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-md"
               >
-                Upgrade to Pro
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <span>Upgrade to Pro</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </div>
         </div>
@@ -1281,8 +1489,8 @@ export default function SpeakingExamPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+        <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       }
     >

@@ -2,9 +2,10 @@
 
 import React from 'react';
 import { Flag, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useExamStore } from '@/store/useExamStore';
+import { useExamStore, ExamContrast } from '@/store/useExamStore';
+import { INSPERA_CONTRAST_THEMES } from '@/components/exam/inspera-theme';
 
-interface SectionRange {
+export interface SectionRange {
   start: number;
   end: number;
   label: string;
@@ -26,55 +27,63 @@ export function InsperaFooter({
   const answers = useExamStore((state) => state.answers);
   const flaggedQuestions = useExamStore((state) => state.flaggedQuestions);
   const toggleFlag = useExamStore((state) => state.toggleFlag);
+  const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
+  const theme = INSPERA_CONTRAST_THEMES[examContrast];
 
   const isCurrentFlagged = flaggedQuestions.includes(currentQuestion);
 
   return (
-    <footer className="h-14 sm:h-16 bg-slate-900 border-t border-slate-800 text-white px-2.5 sm:px-5 flex items-center justify-between gap-2 shrink-0 select-none z-20">
-      <div className="flex items-center gap-2 shrink-0">
-        <label className="flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none bg-slate-800/90 hover:bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">
+    <footer
+      className={`h-14 sm:h-15 border-t px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0 select-none z-20 ${theme.header} ${theme.border}`}
+    >
+      {/* Review Flag Checkbox */}
+      <div className="flex items-center shrink-0">
+        <label
+          className={`flex items-center gap-1.5 sm:gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-[4px] text-xs font-medium transition-colors ${theme.secondaryButton}`}
+        >
           <input
             type="checkbox"
             checked={isCurrentFlagged}
             onChange={() => toggleFlag(currentQuestion)}
-            className="w-3.5 h-3.5 rounded border-slate-600 bg-slate-700 text-amber-400 focus:ring-amber-400/50 cursor-pointer"
+            className="w-3.5 h-3.5 rounded-[2px] border-current accent-[#d97706] cursor-pointer"
           />
           <Flag
             className={`w-3.5 h-3.5 ${
-              isCurrentFlagged ? 'fill-amber-400 text-amber-400' : 'text-slate-400'
+              isCurrentFlagged ? 'fill-amber-500 text-amber-600' : theme.mutedText
             }`}
           />
-          <span className={`hidden xs:inline ${isCurrentFlagged ? 'text-amber-400 font-semibold' : 'text-slate-300'}`}>
+          <span className={`hidden sm:inline ${isCurrentFlagged ? 'font-bold' : ''}`}>
             Review
           </span>
         </label>
       </div>
 
-      <div className="flex items-center gap-2.5 overflow-x-auto py-1 px-1 flex-1 scrollbar-thin">
+      {/* Part-Grouped Flat Square Question Palette */}
+      <div className="flex items-center gap-3 overflow-x-auto py-1 px-1 flex-1 scrollbar-thin">
         {sections.map((section, idx) => (
           <div
-            key={idx}
-            className="flex items-center gap-1.5 shrink-0 border-r border-slate-800 pr-2.5 last:border-r-0 last:pr-0"
+            key={`${section.label}-${idx}`}
+            className={`flex items-center gap-1.5 shrink-0 border-r pr-3 last:border-r-0 last:pr-0 ${theme.border}`}
           >
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 hidden xl:inline mr-1">
+            <span
+              className={`text-[11px] font-bold uppercase tracking-wide hidden xl:inline mr-1 whitespace-nowrap ${theme.mutedText}`}
+            >
               {section.label}
             </span>
             <div className="flex items-center gap-1">
               {Array.from(
-                { length: section.end - section.start + 1 },
+                { length: Math.max(0, section.end - section.start + 1) },
                 (_, i) => section.start + i
               ).map((qNum) => {
                 const isAnswered = Boolean(answers[qNum] && answers[qNum].trim() !== '');
                 const isFlagged = flaggedQuestions.includes(qNum);
                 const isActive = currentQuestion === qNum;
 
-                let stateClasses =
-                  'border border-slate-700 text-slate-400 hover:text-white hover:border-slate-500 bg-slate-900/60';
+                let stateClasses = theme.paletteIdle;
                 if (isActive) {
-                  stateClasses =
-                    'border-2 border-blue-500 ring-2 ring-blue-500/30 text-white font-bold bg-slate-800';
+                  stateClasses = theme.paletteCurrent;
                 } else if (isAnswered) {
-                  stateClasses = 'bg-blue-600/90 text-white border border-blue-500 font-semibold';
+                  stateClasses = theme.paletteAnswered;
                 }
 
                 return (
@@ -82,12 +91,17 @@ export function InsperaFooter({
                     key={qNum}
                     type="button"
                     onClick={() => onNavigate(qNum)}
-                    className={`relative w-7 h-7 sm:w-8 sm:h-8 rounded-md text-xs transition-all flex items-center justify-center shrink-0 ${stateClasses}`}
-                    title={`Question ${qNum}`}
+                    className={`relative w-7 h-7 sm:w-[30px] sm:h-[30px] rounded-[3px] text-[11px] sm:text-xs tabular-nums transition-colors flex items-center justify-center shrink-0 cursor-pointer ${stateClasses}`}
+                    title={`Question ${qNum}${isFlagged ? ' (Flagged for review)' : ''}`}
+                    aria-label={`Question ${qNum}`}
+                    aria-current={isActive ? 'step' : undefined}
                   >
                     {qNum}
                     {isFlagged && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-amber-400 rounded-full border border-slate-900 shadow-sm" />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border border-white"
+                      />
                     )}
                   </button>
                 );
@@ -97,13 +111,15 @@ export function InsperaFooter({
         ))}
       </div>
 
+      {/* Prev / Next Controls */}
       <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           onClick={() => onNavigate(Math.max(1, currentQuestion - 1))}
           disabled={currentQuestion <= 1}
-          className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1 border border-slate-700 text-slate-200 transition-colors"
+          className={`h-8 px-2 sm:px-2.5 rounded-[4px] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${theme.secondaryButton}`}
           title="Previous Question"
+          aria-label="Previous Question"
         >
           <ChevronLeft className="w-4 h-4" />
           <span className="hidden sm:inline">Prev</span>
@@ -112,8 +128,9 @@ export function InsperaFooter({
           type="button"
           onClick={() => onNavigate(Math.min(totalQuestions, currentQuestion + 1))}
           disabled={currentQuestion >= totalQuestions}
-          className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1 border border-slate-700 text-slate-200 transition-colors"
+          className={`h-8 px-2 sm:px-2.5 rounded-[4px] disabled:opacity-35 disabled:cursor-not-allowed text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${theme.secondaryButton}`}
           title="Next Question"
+          aria-label="Next Question"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight className="w-4 h-4" />

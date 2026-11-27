@@ -4,6 +4,9 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useAcademyStore } from '@/store/useAcademyStore';
 import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import {
   Flame,
   Trophy,
@@ -42,132 +45,138 @@ export default function BanglaBlindspotDashboard({
     ACADEMY_LESSONS.find((l) => !completedLessons.includes(l.id)) || ACADEMY_LESSONS[0];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
       {/* Card 1: Dynamic Predicted Band & 15-Min Streak */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-4">
+      <Card className="p-5 flex flex-col justify-between space-y-5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5" />
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
               Dynamic Band Estimator
             </span>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
+            <h3 className="text-base font-semibold tracking-tight text-foreground mt-1">
               Predicted IELTS Band
             </h3>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-            <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+          <Badge variant="warning" className="font-mono tabular-nums">
+            <Flame className="w-3 h-3 fill-current" />
             <span>{streakDays}d Streak</span>
-          </div>
+          </Badge>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
-            <span className="text-[10px] font-bold uppercase opacity-80">Band</span>
-            <span className="text-2xl font-black leading-none">{predictedBand.toFixed(1)}</span>
+          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <span className="font-mono text-[9px] uppercase tracking-wider opacity-75">Band</span>
+            <span className="font-mono text-2xl font-semibold tabular-nums leading-none mt-0.5">
+              {predictedBand.toFixed(1)}
+            </span>
           </div>
-          <div className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-            <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="font-medium text-foreground flex items-center gap-1.5 font-mono tabular-nums">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
               <span>{xp} Band Mastery XP</span>
             </div>
-            <p>
-              {completedLessons.length} of {ACADEMY_LESSONS.length} Master Modules completed
+            <p className="font-mono tabular-nums text-[11px]">
+              {completedLessons.length} / {ACADEMY_LESSONS.length} Master Modules done
             </p>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-          <span className="text-slate-500">Next 15-min Sprint:</span>
+        <div className="pt-3 border-t border-border flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">Next 15-min Sprint</span>
           <Link
             href={`/academy/${nextLesson.id}`}
-            className="font-bold text-blue-600 hover:text-blue-500 dark:text-blue-400 inline-flex items-center gap-1"
+            className="font-medium text-foreground hover:underline inline-flex items-center gap-1"
           >
             <span>Lesson {nextLesson.code}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-      </div>
+      </Card>
 
       {/* Card 2: Personalized Bangla L1 Blindspot Profile */}
-      <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-400">
-              <ShieldAlert className="h-5 w-5" />
+      <Card className="lg:col-span-2 p-5 flex flex-col justify-between space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+              <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Personalized Bangla L1 Blindspot Profile
+              <h3 className="text-base font-semibold tracking-tight text-foreground">
+                Bangla L1 Blindspot Radar
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Targeted diagnostics for Bangladeshi CD-IELTS candidates
+              <p className="text-xs text-muted-foreground">
+                Targeted diagnostics calibrated for Bangladeshi CD-IELTS candidates
               </p>
             </div>
           </div>
 
           <Link
             href="/academy"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+            className={buttonVariants({ variant: 'default', size: 'sm' })}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Open Master Curriculum</span>
+            <span>Open Curriculum</span>
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-1">
-            <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+          <div className="p-3.5 rounded-lg border border-border bg-surface space-y-1.5">
+            <div className="flex items-center justify-between gap-2 font-medium text-foreground">
               <span className="flex items-center gap-1.5">
-                <Keyboard className="w-3.5 h-3.5 text-blue-500" />
-                QWERTY Typing Speed
+                <Keyboard className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Typing Speed</span>
               </span>
               <span
                 className={
                   bestWpm >= 35
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400'
+                    ? 'font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold'
+                    : 'font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold'
                 }
               >
                 {bestWpm > 0 ? `${bestWpm} WPM` : 'Unverified'}
               </span>
             </div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-muted-foreground leading-relaxed">
               {bestWpm >= 35
                 ? 'Meets the 35+ WPM benchmark for 300-word Task 2 essays.'
                 : 'Target 35+ WPM in Lesson CD-1 to avoid running out of time on Task 2.'}
             </p>
           </div>
 
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-1">
-            <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-              <span>Zero-Article &amp; Prepositions</span>
+          <div className="p-3.5 rounded-lg border border-border bg-surface space-y-1.5">
+            <div className="flex items-center justify-between gap-2 font-medium text-foreground">
+              <span>Zero-Article &amp; Prep</span>
               {completedLessons.includes('bg-1') ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               ) : (
-                <span className="text-rose-500">Action Needed</span>
+                <span className="font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                  Action Needed
+                </span>
               )}
             </div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-muted-foreground leading-relaxed">
               Eliminate bare singular nouns and Bangla &ldquo;-এ / -তে&rdquo; (in/on/at) confusion in Guide BG-1.
             </p>
           </div>
 
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 space-y-1">
-            <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-              <span>Double-Consonant Spelling</span>
+          <div className="p-3.5 rounded-lg border border-border bg-surface space-y-1.5">
+            <div className="flex items-center justify-between gap-2 font-medium text-foreground">
+              <span>Double Consonants</span>
               {completedLessons.includes('l-3') ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               ) : (
-                <span className="text-amber-500">Drill Pending</span>
+                <span className="font-mono text-[11px] text-amber-600 dark:text-amber-400">
+                  Drill Pending
+                </span>
               )}
             </div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              Master the Top 10 misspelled Listening words (Accommodation, Millenium) in Lesson L-3.
+            <p className="text-muted-foreground leading-relaxed">
+              Master the Top 10 misspelled Listening words (Accommodation, Millennium) in Lesson L-3.
             </p>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

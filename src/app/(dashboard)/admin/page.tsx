@@ -3,6 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
+import { appToast } from '@/components/ui/toast';
 import {
   ShieldAlert,
   CreditCard,
@@ -29,6 +40,22 @@ interface PaymentRequestItem {
   user_name?: string;
 }
 
+interface RawPaymentRow {
+  id: string;
+  user_id: string;
+  plan_requested: string;
+  amount_bdt: number;
+  payment_method: string;
+  sender_phone: string;
+  trx_id: string;
+  status: string;
+  created_at: string;
+  profiles?:
+    | { email?: string | null; full_name?: string | null }
+    | Array<{ email?: string | null; full_name?: string | null }>
+    | null;
+}
+
 const SAMPLE_CONTENT_JSON = JSON.stringify(
   {
     sections: [
@@ -51,6 +78,95 @@ const SAMPLE_CONTENT_JSON = JSON.stringify(
   null,
   2
 );
+
+const CATEGORY_LABELS: Record<'full_mock' | 'cambridge_companion', string> = {
+  full_mock: 'Full Mock Test',
+  cambridge_companion: 'Cambridge Companion',
+};
+
+const MODULE_LABELS: Record<'reading' | 'listening' | 'writing' | 'speaking', string> = {
+  reading: 'Reading',
+  listening: 'Listening',
+  writing: 'Writing',
+  speaking: 'Speaking',
+};
+
+function extractProfileFields(profiles: RawPaymentRow['profiles']): {
+  email?: string | null;
+  full_name?: string | null;
+} {
+  if (!profiles) return {};
+  if (Array.isArray(profiles)) return profiles[0] ?? {};
+  return profiles;
+}
+
+async function queryPendingPayments(): Promise<PaymentRequestItem[]> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from('payment_requests')
+    .select(
+      `
+      id,
+      user_id,
+      plan_requested,
+      amount_bdt,
+      payment_method,
+      sender_phone,
+      trx_id,
+      status,
+      created_at,
+      profiles (
+        email,
+        full_name
+      )
+    `
+    )
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const rows = (data ?? []) as RawPaymentRow[];
+  const missingUserIds = rows
+    .filter((r) => !extractProfileFields(r.profiles).email)
+    .map((r) => r.user_id);
+
+  const profileMap: Record<string, { email: string; full_name: string }> = {};
+  if (missingUserIds.length > 0) {
+    const { data: profs } = await supabase
+      .from('profiles')
+      .select('id, email, full_name')
+      .in('id', Array.from(new Set(missingUserIds)));
+
+    if (profs) {
+      profs.forEach((p) => {
+        profileMap[p.id] = { email: p.email, full_name: p.full_name || '' };
+      });
+    }
+  }
+
+  return rows.map((row) => {
+    const joined = extractProfileFields(row.profiles);
+    const email = joined.email || profileMap[row.user_id]?.email || 'N/A';
+    const name = joined.full_name || profileMap[row.user_id]?.full_name || '';
+    return {
+      id: row.id,
+      user_id: row.user_id,
+      plan_requested: row.plan_requested,
+      amount_bdt: row.amount_bdt,
+      payment_method: row.payment_method,
+      sender_phone: row.sender_phone,
+      trx_id: row.trx_id,
+      status: row.status,
+      created_at: row.created_at,
+      user_email: email,
+      user_name: name,
+    };
+  });
+}
 
 export default function AdminPage() {
   const router = useRouter();
@@ -78,11 +194,15 @@ export default function AdminPage() {
   const [uploadingTest, setUploadingTest] = useState(false);
 
   useEffect(() => {
-    async function checkRole() {
+    let active = true;
+
+    async function checkRoleAndLoad() {
       const supabase = createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
+
+      if (!active) return;
 
       if (!user) {
         setIsAuthorized(false);
@@ -96,6 +216,8 @@ export default function AdminPage() {
         .eq('id', user.id)
         .maybeSingle();
 
+      if (!active) return;
+
       if (profile?.role !== 'admin') {
         setIsAuthorized(false);
         setTimeout(() => {
@@ -105,83 +227,31 @@ export default function AdminPage() {
       }
 
       setIsAuthorized(true);
-      fetchPendingPayments();
+      setLoadingPayments(true);
+      try {
+        const items = await queryPendingPayments();
+        if (active) setPayments(items);
+      } catch (err) {
+        console.error('Error fetching payments:', err);
+      } finally {
+        if (active) setLoadingPayments(false);
+      }
     }
 
-    checkRole();
+    checkRoleAndLoad();
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const fetchPendingPayments = async () => {
     try {
       setLoadingPayments(true);
-      const supabase = createClient();
-
-      const { data, error } = await supabase
-        .from('payment_requests')
-        .select(
-          `
-          id,
-          user_id,
-          plan_requested,
-          amount_bdt,
-          payment_method,
-          sender_phone,
-          trx_id,
-          status,
-          created_at,
-          profiles (
-            email,
-            full_name
-          )
-        `
-        )
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching payments:', error);
-        return;
-      }
-
-      const missingUserIds = (data || [])
-        .filter((r: any) => !r.profiles?.email)
-        .map((r: any) => r.user_id);
-
-      let profileMap: Record<string, { email: string; full_name: string }> = {};
-      if (missingUserIds.length > 0) {
-        const { data: profs } = await supabase
-          .from('profiles')
-          .select('id, email, full_name')
-          .in('id', Array.from(new Set(missingUserIds)));
-
-        if (profs) {
-          profs.forEach((p) => {
-            profileMap[p.id] = { email: p.email, full_name: p.full_name || '' };
-          });
-        }
-      }
-
-      const formatted: PaymentRequestItem[] = (data || []).map((row: any) => {
-        const email = row.profiles?.email || profileMap[row.user_id]?.email || 'N/A';
-        const name = row.profiles?.full_name || profileMap[row.user_id]?.full_name || '';
-        return {
-          id: row.id,
-          user_id: row.user_id,
-          plan_requested: row.plan_requested,
-          amount_bdt: row.amount_bdt,
-          payment_method: row.payment_method,
-          sender_phone: row.sender_phone,
-          trx_id: row.trx_id,
-          status: row.status,
-          created_at: row.created_at,
-          user_email: email,
-          user_name: name,
-        };
-      });
-
-      setPayments(formatted);
-    } catch (err) {
-      console.error('Failed to load pending payments:', err);
+      const items = await queryPendingPayments();
+      setPayments(items);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to load pending payments.';
+      appToast.error('Refresh failed', message);
     } finally {
       setLoadingPayments(false);
     }
@@ -201,17 +271,14 @@ export default function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to approve payment');
 
-      setStatusMessage({
-        type: 'success',
-        text: `Approved payment for ${req.user_email}. ${data.message}`,
-      });
-
+      const msg = `Approved payment for ${req.user_email}. ${data.message || ''}`.trim();
+      setStatusMessage({ type: 'success', text: msg });
+      appToast.success('Payment approved', msg);
       setPayments((prev) => prev.filter((p) => p.id !== req.id));
-    } catch (err: any) {
-      setStatusMessage({
-        type: 'error',
-        text: `Approval failed: ${err.message}`,
-      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to approve payment';
+      setStatusMessage({ type: 'error', text: `Approval failed: ${message}` });
+      appToast.error('Approval failed', message);
     } finally {
       setActionInProgress(null);
     }
@@ -231,17 +298,14 @@ export default function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to reject payment');
 
-      setStatusMessage({
-        type: 'success',
-        text: data.message || `Rejected payment request TrxID: ${req.trx_id}.`,
-      });
-
+      const msg = data.message || `Rejected payment request TrxID: ${req.trx_id}.`;
+      setStatusMessage({ type: 'success', text: msg });
+      appToast.info('Payment rejected', msg);
       setPayments((prev) => prev.filter((p) => p.id !== req.id));
-    } catch (err: any) {
-      setStatusMessage({
-        type: 'error',
-        text: `Rejection failed: ${err.message}`,
-      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to reject payment';
+      setStatusMessage({ type: 'error', text: `Rejection failed: ${message}` });
+      appToast.error('Rejection failed', message);
     } finally {
       setActionInProgress(null);
     }
@@ -255,13 +319,13 @@ export default function AdminPage() {
     }
 
     try {
-      const parsedContent = JSON.parse(contentJson);
+      const parsedContent: unknown = JSON.parse(contentJson);
       if (typeof parsedContent !== 'object' || parsedContent === null) {
         throw new Error('Content JSON must be an object or array.');
       }
 
       if (answerKeyJson.trim()) {
-        const parsedKey = JSON.parse(answerKeyJson);
+        const parsedKey: unknown = JSON.parse(answerKeyJson);
         if (typeof parsedKey !== 'object' || parsedKey === null) {
           throw new Error('Answer Key JSON must be a valid JSON object.');
         }
@@ -269,12 +333,13 @@ export default function AdminPage() {
 
       setJsonValidationResult({
         valid: true,
-        message: 'JSON structure is valid and ready to upload!',
+        message: 'JSON structure is valid and ready to upload.',
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Invalid JSON format.';
       setJsonValidationResult({
         valid: false,
-        message: `JSON Syntax Error: ${e.message}`,
+        message: `JSON Syntax Error: ${message}`,
       });
     }
   };
@@ -282,25 +347,27 @@ export default function AdminPage() {
   const handleUploadTest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!testTitle.trim()) {
-      alert('Test title is required.');
+      appToast.warning('Missing title', 'Test title is required before uploading.');
       return;
     }
 
-    let parsedContent: any = null;
-    let parsedAnswerKey: any = null;
+    let parsedContent: unknown = null;
+    let parsedAnswerKey: unknown = null;
 
     try {
       parsedContent = JSON.parse(contentJson);
-    } catch (e: any) {
-      alert(`Invalid Content JSON: ${e.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Syntax error';
+      appToast.error('Invalid Content JSON', message);
       return;
     }
 
     if (answerKeyJson.trim()) {
       try {
         parsedAnswerKey = JSON.parse(answerKeyJson);
-      } catch (e: any) {
-        alert(`Invalid Answer Key JSON: ${e.message}`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Syntax error';
+        appToast.error('Invalid Answer Key JSON', message);
         return;
       }
     }
@@ -308,7 +375,7 @@ export default function AdminPage() {
     try {
       setUploadingTest(true);
 
-      const res = await fetch('/api/admin/payments'.replace('/payments', '/tests'), {
+      const res = await fetch('/api/admin/tests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -325,14 +392,18 @@ export default function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to upload test');
 
-      alert(`Test uploaded successfully! Test ID: ${data?.id}`);
+      appToast.success(
+        'Test uploaded successfully',
+        data?.id ? `Test ID: ${data.id}` : 'The test is now live in the database.'
+      );
       setTestTitle('');
       setContentJson('');
       setAnswerKeyJson('');
       setAudioUrl('');
       setJsonValidationResult(null);
-    } catch (err: any) {
-      alert(`Failed to upload test: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to upload test.';
+      appToast.error('Upload failed', message);
     } finally {
       setUploadingTest(false);
     }
@@ -340,14 +411,12 @@ export default function AdminPage() {
 
   if (isAuthorized === false) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-        <div className="rounded-full bg-red-100 p-4 text-red-600 dark:bg-red-950/70 dark:text-red-400">
-          <ShieldAlert className="h-10 w-10" />
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center space-y-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-destructive/30 bg-destructive/10 text-destructive">
+          <ShieldAlert className="h-6 w-6" />
         </div>
-        <h2 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
-          Access Denied
-        </h2>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Access Denied</h2>
+        <p className="max-w-md text-xs text-muted-foreground leading-relaxed">
           You do not have administrative privileges to access this control center. Redirecting to dashboard...
         </p>
       </div>
@@ -357,200 +426,107 @@ export default function AdminPage() {
   if (isAuthorized === null) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+    <div className="space-y-6 pb-10">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as 'payments' | 'test-uploader')}
+        className="space-y-6"
+      >
+        {/* Header */}
+        <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
               Admin Portal
-            </span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            System Administration
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Verify manual bKash/Nagad transactions, upgrade student subscriptions, and manage mock test content.
-          </p>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="grid grid-cols-2 sm:flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-800">
-          <button
-            onClick={() => setActiveTab('payments')}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              activeTab === 'payments'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            <CreditCard className="h-4 w-4" />
-            <span>Payments ({payments.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('test-uploader')}
-            className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              activeTab === 'test-uploader'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            <FileUp className="h-4 w-4" />
-            <span>Test Uploader</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Global Status Message */}
-      {statusMessage && (
-        <div
-          className={`flex items-center gap-2 rounded-xl p-3.5 text-xs font-medium ${
-            statusMessage.type === 'success'
-              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
-              : 'border border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
-          }`}
-        >
-          {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-          )}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
-
-      {/* TAB 1: PAYMENTS */}
-      {activeTab === 'payments' && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200 p-4 sm:p-5 dark:border-slate-800">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Pending bKash &amp; Nagad Payment Requests
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Approving sets the user subscription tier and calculates validity automatically
-              </p>
-            </div>
-            <button
-              onClick={fetchPendingPayments}
-              disabled={loadingPayments}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 shrink-0"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingPayments ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
+            </Badge>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              System Administration
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Verify manual bKash/Nagad transactions, upgrade student tiers, and publish exam packages.
+            </p>
           </div>
 
-          {loadingPayments ? (
-            <div className="flex h-48 items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-            </div>
-          ) : payments.length === 0 ? (
-            <div className="py-12 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
-              <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-                All caught up!
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                There are no pending bKash or Nagad payment requests at this time.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Mobile Cards */}
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/60 md:hidden">
-                {payments.map((p) => {
-                  const isProcessing = actionInProgress === p.id;
-                  const formattedDate = new Date(p.created_at).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
+          <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+            <TabsTrigger value="payments" className="gap-1.5">
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>Payments</span>
+              <span className="font-mono tabular-nums text-[11px] opacity-70">
+                {payments.length}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="test-uploader" className="gap-1.5">
+              <FileUp className="h-3.5 w-3.5" />
+              <span>Test Uploader</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-                  return (
-                    <div key={p.id} className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="font-semibold text-sm text-slate-900 dark:text-white">
-                            {p.user_email}
-                          </div>
-                          {p.user_name && (
-                            <div className="text-xs text-slate-400">{p.user_name}</div>
-                          )}
-                        </div>
-                        <span className="font-bold text-sm text-slate-900 dark:text-white">
-                          ৳{p.amount_bdt}
-                        </span>
-                      </div>
+        {/* Status Banner */}
+        {statusMessage && (
+          <Card
+            className={
+              statusMessage.type === 'success'
+                ? 'border-emerald-500/30 bg-emerald-500/5'
+                : 'border-destructive/30 bg-destructive/5'
+            }
+          >
+            <CardContent className="flex items-center gap-2.5 p-3.5 text-xs">
+              {statusMessage.type === 'success' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+              )}
+              <span className="text-foreground">{statusMessage.text}</span>
+            </CardContent>
+          </Card>
+        )}
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {p.plan_requested}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-bold uppercase ${
-                            p.payment_method === 'bkash'
-                              ? 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300'
-                              : 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
-                          }`}
-                        >
-                          {p.payment_method}
-                        </span>
-                        <span className="font-mono text-slate-600 dark:text-slate-300">
-                          {p.sender_phone}
-                        </span>
-                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                          TrxID: {p.trx_id}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-slate-400">{formattedDate}</span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleApprove(p)}
-                            disabled={isProcessing}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-500 disabled:opacity-50"
-                          >
-                            {isProcessing ? 'Saving...' : 'Approve'}
-                          </button>
-                          <button
-                            onClick={() => handleReject(p)}
-                            disabled={isProcessing}
-                            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 shadow-xs hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:bg-slate-800 dark:text-red-400"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+        {/* TAB 1: PAYMENTS */}
+        <TabsContent value="payments">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-border pb-4">
+              <div>
+                <CardTitle className="text-base">Pending bKash &amp; Nagad Payments</CardTitle>
+                <CardDescription>
+                  Approving automatically applies the subscription tier and validity expiry.
+                </CardDescription>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={fetchPendingPayments}
+                disabled={loadingPayments}
+                className="gap-1.5 shrink-0"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingPayments ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </Button>
+            </CardHeader>
 
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-                      <th className="py-3.5 pl-5">User Email</th>
-                      <th className="py-3.5">Plan</th>
-                      <th className="py-3.5 text-center">Amount</th>
-                      <th className="py-3.5 text-center">Method</th>
-                      <th className="py-3.5">Sender Phone</th>
-                      <th className="py-3.5 font-mono">TrxID</th>
-                      <th className="py-3.5">Date</th>
-                      <th className="py-3.5 pr-5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <CardContent className="p-0">
+              {loadingPayments ? (
+                <div className="flex h-48 items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : payments.length === 0 ? (
+                <div className="py-14 text-center space-y-2">
+                  <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-sm font-medium text-foreground">All caught up</h3>
+                  <p className="text-xs text-muted-foreground">
+                    There are no pending bKash or Nagad payment requests right now.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Mobile List */}
+                  <div className="divide-y divide-border md:hidden">
                     {payments.map((p) => {
                       const isProcessing = actionInProgress === p.id;
                       const formattedDate = new Date(p.created_at).toLocaleDateString('en-US', {
@@ -561,252 +537,351 @@ export default function AdminPage() {
                       });
 
                       return (
-                        <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                          <td className="py-3.5 pl-5">
-                            <div className="font-semibold text-slate-900 dark:text-white">
-                              {p.user_email}
+                        <div key={p.id} className="space-y-3 p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-medium text-foreground">{p.user_email}</div>
+                              {p.user_name && (
+                                <div className="text-xs text-muted-foreground">{p.user_name}</div>
+                              )}
                             </div>
-                            {p.user_name && (
-                              <div className="text-[11px] text-slate-400">{p.user_name}</div>
-                            )}
-                          </td>
-                          <td className="py-3.5">
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                              {p.plan_requested}
+                            <span className="font-mono tabular-nums text-sm font-semibold text-foreground">
+                              ৳{p.amount_bdt}
                             </span>
-                          </td>
-                          <td className="py-3.5 text-center font-bold text-slate-900 dark:text-white">
-                            ৳{p.amount_bdt}
-                          </td>
-                          <td className="py-3.5 text-center">
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <Badge variant="secondary">{p.plan_requested}</Badge>
+                            <Badge
+                              variant="outline"
+                              className={`uppercase ${
                                 p.payment_method === 'bkash'
-                                  ? 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300'
-                                  : 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
+                                  ? 'border-pink-500/30 text-pink-600 dark:text-pink-400'
+                                  : 'border-orange-500/30 text-orange-600 dark:text-orange-400'
                               }`}
                             >
                               {p.payment_method}
+                            </Badge>
+                            <span className="font-mono text-muted-foreground">{p.sender_phone}</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              TrxID: {p.trx_id}
                             </span>
-                          </td>
-                          <td className="py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">
-                            {p.sender_phone}
-                          </td>
-                          <td className="py-3.5 font-mono text-xs font-bold text-blue-600 dark:text-blue-400">
-                            {p.trx_id}
-                          </td>
-                          <td className="py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                            {formattedDate}
-                          </td>
-                          <td className="py-3.5 pr-5 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-[11px] text-muted-foreground">{formattedDate}</span>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                size="xs"
                                 onClick={() => handleApprove(p)}
                                 disabled={isProcessing}
-                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-500 disabled:opacity-50"
                               >
                                 {isProcessing ? 'Saving...' : 'Approve'}
-                              </button>
-                              <button
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                className="text-destructive hover:text-destructive"
                                 onClick={() => handleReject(p)}
                                 disabled={isProcessing}
-                                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 shadow-xs hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/30"
                               >
                                 Reject
-                              </button>
+                              </Button>
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+                  </div>
 
-      {/* TAB 2: TEST UPLOADER */}
-      {activeTab === 'test-uploader' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Exam Content Uploader
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Upload authentic mock tests or Cambridge Companion answer keys directly to the database
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setContentJson(SAMPLE_CONTENT_JSON);
-                setTestTitle('Academic Reading Mock Test 1');
-                setModuleType('reading');
-                setTestCategory('full_mock');
-              }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 w-fit"
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              <span>Load Sample Template</span>
-            </button>
-          </div>
+                  {/* Desktop Table */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-surface font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                          <th className="py-3 pl-5">User Email</th>
+                          <th className="py-3">Plan</th>
+                          <th className="py-3 text-center">Amount</th>
+                          <th className="py-3 text-center">Method</th>
+                          <th className="py-3">Sender Phone</th>
+                          <th className="py-3">TrxID</th>
+                          <th className="py-3">Submitted</th>
+                          <th className="py-3 pr-5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {payments.map((p) => {
+                          const isProcessing = actionInProgress === p.id;
+                          const formattedDate = new Date(p.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          });
 
-          <form onSubmit={handleUploadTest} className="mt-6 space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Test Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Cambridge 18 Test 2 (Reading)"
-                  value={testTitle}
-                  onChange={(e) => setTestTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-900 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
+                          return (
+                            <tr key={p.id} className="hover:bg-surface/80 transition-colors">
+                              <td className="py-3.5 pl-5">
+                                <div className="font-medium text-foreground">{p.user_email}</div>
+                                {p.user_name && (
+                                  <div className="text-[11px] text-muted-foreground">{p.user_name}</div>
+                                )}
+                              </td>
+                              <td className="py-3.5">
+                                <Badge variant="secondary" className="font-mono text-[11px]">
+                                  {p.plan_requested}
+                                </Badge>
+                              </td>
+                              <td className="py-3.5 text-center font-mono tabular-nums font-semibold text-foreground">
+                                ৳{p.amount_bdt}
+                              </td>
+                              <td className="py-3.5 text-center">
+                                <Badge
+                                  variant="outline"
+                                  className={`uppercase text-[11px] ${
+                                    p.payment_method === 'bkash'
+                                      ? 'border-pink-500/30 text-pink-600 dark:text-pink-400'
+                                      : 'border-orange-500/30 text-orange-600 dark:text-orange-400'
+                                  }`}
+                                >
+                                  {p.payment_method}
+                                </Badge>
+                              </td>
+                              <td className="py-3.5 font-mono tabular-nums text-muted-foreground">
+                                {p.sender_phone}
+                              </td>
+                              <td className="py-3.5 font-mono font-semibold text-foreground">
+                                {p.trx_id}
+                              </td>
+                              <td className="py-3.5 whitespace-nowrap text-muted-foreground">
+                                {formattedDate}
+                              </td>
+                              <td className="py-3.5 pr-5 text-right whitespace-nowrap">
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    onClick={() => handleApprove(p)}
+                                    disabled={isProcessing}
+                                  >
+                                    {isProcessing ? 'Saving...' : 'Approve'}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => handleReject(p)}
+                                    disabled={isProcessing}
+                                  >
+                                    Reject
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
+        {/* TAB 2: TEST UPLOADER */}
+        <TabsContent value="test-uploader">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Test Category *
-                </label>
-                <select
-                  value={testCategory}
-                  onChange={(e: any) => setTestCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-900 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                >
-                  <option value="full_mock">Full Mock Test</option>
-                  <option value="cambridge_companion">Cambridge Companion</option>
-                </select>
+                <CardTitle className="text-base">Exam Content Uploader</CardTitle>
+                <CardDescription>
+                  Upload mock test payloads or Cambridge Companion answer keys directly to Supabase.
+                </CardDescription>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Module Type *
-                </label>
-                <select
-                  value={moduleType}
-                  onChange={(e: any) => setModuleType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-900 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                >
-                  <option value="reading">Reading</option>
-                  <option value="listening">Listening</option>
-                  <option value="writing">Writing</option>
-                  <option value="speaking">Speaking</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 items-center">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Audio URL (Optional, for Listening tests)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://r2.yourdomain.com/audio/mock1.mp3"
-                  value={audioUrl}
-                  onChange={(e) => setAudioUrl(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-900 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-
-              <div className="sm:pt-5">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isPremium}
-                    onChange={(e) => setIsPremium(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-700"
-                  />
-                  <span>Require Pro Subscription</span>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  content_json (Passages, Prompts, and Question Items) *
-                </label>
-                <span className="text-[11px] text-slate-400">Strict JSON format</span>
-              </div>
-              <textarea
-                required
-                rows={12}
-                value={contentJson}
-                onChange={(e) => setContentJson(e.target.value)}
-                placeholder='{ "sections": [ ... ] }'
-                className="w-full rounded-xl border border-slate-300 bg-slate-950 p-3.5 font-mono text-xs text-emerald-400 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  answer_key_json (Optional, for objective test answer analytics)
-                </label>
-                <span className="text-[11px] text-slate-400">Optional</span>
-              </div>
-              <textarea
-                rows={5}
-                value={answerKeyJson}
-                onChange={(e) => setAnswerKeyJson(e.target.value)}
-                placeholder='{ "1": { "category": "TFNG", "correctAnswers": ["FALSE"] } }'
-                className="w-full rounded-xl border border-slate-300 bg-slate-950 p-3.5 font-mono text-xs text-blue-400 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
-
-            {jsonValidationResult && (
-              <div
-                className={`flex items-center gap-2 rounded-xl p-3 text-xs font-medium ${
-                  jsonValidationResult.valid
-                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    : 'border border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
-                }`}
-              >
-                {jsonValidationResult.valid ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                ) : (
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                )}
-                <span>{jsonValidationResult.message}</span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
+              <Button
                 type="button"
-                onClick={handleValidateJson}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                variant="outline"
+                size="sm"
+                className="w-fit gap-1.5"
+                onClick={() => {
+                  setContentJson(SAMPLE_CONTENT_JSON);
+                  setTestTitle('Academic Reading Mock Test 1');
+                  setModuleType('reading');
+                  setTestCategory('full_mock');
+                  setJsonValidationResult(null);
+                }}
               >
-                Validate JSON
-              </button>
-              <button
-                type="submit"
-                disabled={uploadingTest}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-500 disabled:opacity-50"
-              >
-                {uploadingTest ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Uploading...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="h-4 w-4" />
-                    <span>Upload Test to Database</span>
-                  </>
+                <Code2 className="h-3.5 w-3.5" />
+                <span>Load Sample Template</span>
+              </Button>
+            </CardHeader>
+
+            <CardContent className="pt-6">
+              <form onSubmit={handleUploadTest} className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="block text-xs font-medium text-foreground">
+                      Test Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Cambridge 18 Test 2 (Reading)"
+                      value={testTitle}
+                      onChange={(e) => setTestTitle(e.target.value)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-foreground">
+                      Test Category *
+                    </label>
+                    <Select
+                      value={testCategory}
+                      onValueChange={(value) => {
+                        if (value) setTestCategory(value as 'full_mock' | 'cambridge_companion');
+                      }}
+                    >
+                      <SelectTrigger className="w-full">
+                        {CATEGORY_LABELS[testCategory]}
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="full_mock">Full Mock Test</SelectItem>
+                        <SelectItem value="cambridge_companion">Cambridge Companion</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-foreground">
+                      Module Type *
+                    </label>
+                    <Select
+                      value={moduleType}
+                      onValueChange={(value) => {
+                        if (value) {
+                          setModuleType(value as 'reading' | 'listening' | 'writing' | 'speaking');
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-full">
+                        {MODULE_LABELS[moduleType]}
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="reading">Reading</SelectItem>
+                        <SelectItem value="listening">Listening</SelectItem>
+                        <SelectItem value="writing">Writing</SelectItem>
+                        <SelectItem value="speaking">Speaking</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="block text-xs font-medium text-foreground">
+                      Audio URL (Optional, for Listening)
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://r2.yourdomain.com/audio/mock1.mp3"
+                      value={audioUrl}
+                      onChange={(e) => setAudioUrl(e.target.value)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                  </div>
+
+                  <div className="sm:pt-5">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={isPremium}
+                        onChange={(e) => setIsPremium(e.target.checked)}
+                        className="h-4 w-4 rounded border-input accent-foreground"
+                      />
+                      <span>Require Pro Subscription</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground">
+                      content_json (Passages, Prompts &amp; Question Items) *
+                    </label>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Strict JSON
+                    </span>
+                  </div>
+                  <textarea
+                    required
+                    rows={12}
+                    value={contentJson}
+                    onChange={(e) => setContentJson(e.target.value)}
+                    placeholder='{ "sections": [ ... ] }'
+                    className="w-full rounded-lg border border-input bg-surface p-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground">
+                      answer_key_json (Optional Objective Answer Key)
+                    </label>
+                    <span className="font-mono text-[11px] text-muted-foreground">Optional</span>
+                  </div>
+                  <textarea
+                    rows={5}
+                    value={answerKeyJson}
+                    onChange={(e) => setAnswerKeyJson(e.target.value)}
+                    placeholder='{ "1": { "category": "TFNG", "correctAnswers": ["FALSE"] } }'
+                    className="w-full rounded-lg border border-input bg-surface p-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </div>
+
+                {jsonValidationResult && (
+                  <Card
+                    className={
+                      jsonValidationResult.valid
+                        ? 'border-emerald-500/30 bg-emerald-500/5'
+                        : 'border-destructive/30 bg-destructive/5'
+                    }
+                  >
+                    <CardContent className="flex items-center gap-2 p-3 text-xs">
+                      {jsonValidationResult.valid ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+                      )}
+                      <span className="text-foreground">{jsonValidationResult.message}</span>
+                    </CardContent>
+                  </Card>
                 )}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={handleValidateJson}>
+                    Validate JSON
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={uploadingTest}
+                    disabled={uploadingTest}
+                    className="gap-1.5"
+                  >
+                    {!uploadingTest && <Upload className="h-3.5 w-3.5" />}
+                    <span>{uploadingTest ? 'Uploading...' : 'Upload Test to Database'}</span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

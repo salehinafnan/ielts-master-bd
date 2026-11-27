@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Highlighter, StickyNote, Trash2, X } from 'lucide-react';
-import { useExamStore } from '@/store/useExamStore';
+import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
 import { StickyNoteItem } from '@/lib/types';
+import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
 
 interface HighlightableTextProps {
   paragraphId: string;
@@ -19,15 +20,21 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
   const highlights = rawHighlights || EMPTY_HIGHLIGHTS;
   const rawNotes = useExamStore((state) => state.notes?.[paragraphId]);
   const notes = rawNotes || EMPTY_NOTES;
+  const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
+  const examTextSize: ExamTextSize = useExamStore((state) => state.examTextSize ?? 'standard');
 
   const addHighlight = useExamStore((state) => state.addHighlight);
   const removeHighlight = useExamStore((state) => state.removeHighlight);
   const addNote = useExamStore((state) => state.addNote);
   const removeNote = useExamStore((state) => state.removeNote);
 
+  const theme = INSPERA_CONTRAST_THEMES[examContrast];
+  const sizeTokens = INSPERA_TEXT_SIZES[examTextSize];
+
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [selectedText, setSelectedText] = useState<string>('');
-  const [isNoteModalOpen, setIsNoteModalOpen] = useState<boolean>(false);
+  const [notePopoverPos, setNotePopoverPos] = useState<{ x: number; y: number } | null>(null);
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [draftNote, setDraftNote] = useState<string>('');
 
   useEffect(() => {
@@ -36,12 +43,21 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
       if (!target.closest('#ielts-highlight-menu')) {
         setMenuPos(null);
       }
+      if (
+        !target.closest('#ielts-note-popover') &&
+        !target.closest('mark[data-has-note="true"]') &&
+        !target.closest('[data-note-trigger="true"]')
+      ) {
+        setNotePopoverPos(null);
+        setActiveNoteId(null);
+      }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuPos(null);
-        setIsNoteModalOpen(false);
+        setNotePopoverPos(null);
+        setActiveNoteId(null);
       }
     };
 
@@ -53,11 +69,18 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
     };
   }, []);
 
+  const clampCoords = (clientX: number, clientY: number, width: number, height: number) => {
+    if (typeof window === 'undefined') return { x: clientX, y: clientY };
+    return {
+      x: Math.min(Math.max(12, clientX), Math.max(12, window.innerWidth - width)),
+      y: Math.min(Math.max(12, clientY), Math.max(12, window.innerHeight - height)),
+    };
+  };
+
   const openMenuAtCoords = (clientX: number, clientY: number, text: string) => {
-    const safeX = Math.min(Math.max(12, clientX), typeof window !== 'undefined' ? window.innerWidth - 200 : clientX);
-    const safeY = Math.min(Math.max(12, clientY), typeof window !== 'undefined' ? window.innerHeight - 150 : clientY);
     setSelectedText(text);
-    setMenuPos({ x: safeX, y: safeY });
+    setNotePopoverPos(null);
+    setMenuPos(clampCoords(clientX, clientY, 210, 140));
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -71,8 +94,9 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
     }
 
     const target = e.target as HTMLElement;
-    if (target && target.tagName.toLowerCase() === 'mark') {
-      const markText = target.innerText.trim();
+    const markElem = target.closest('mark');
+    if (markElem) {
+      const markText = markElem.textContent?.trim() ?? '';
       if (markText.length > 0) {
         openMenuAtCoords(e.clientX, e.clientY, markText);
         return;
@@ -88,29 +112,59 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
       const rawSelected = selection ? selection.toString().trim() : '';
       if (rawSelected.length >= 2 && selection && selection.rangeCount > 0) {
         const rect = selection.getRangeAt(0).getBoundingClientRect();
-        openMenuAtCoords(rect.left + rect.width / 2 - 80, rect.bottom + 8, rawSelected);
+        openMenuAtCoords(rect.left + rect.width / 2 - 90, rect.bottom + 8, rawSelected);
       }
     }, 150);
   };
 
+  const handlePassageClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const noteMark = target.closest('mark[data-has-note="true"]') as HTMLElement | null;
+    if (!noteMark) return;
+
+    const quote = noteMark.textContent?.trim() ?? '';
+    const matchingNote = notes.find(
+      (n) => n.quote.trim().toLowerCase() === quote.toLowerCase()
+    );
+    if (matchingNote) {
+      setMenuPos(null);
+      setActiveNoteId(matchingNote.id);
+      setSelectedText(matchingNote.quote);
+      setDraftNote(matchingNote.noteText);
+      const rect = noteMark.getBoundingClientRect();
+      setNotePopoverPos(clampCoords(rect.left, rect.bottom + 8, 300, 220));
+    }
+  };
+
+  const noteQuotesSet = useMemo(() => {
+    return new Set(notes.map((n) => n.quote.trim().toLowerCase()));
+  }, [notes]);
+
   const processedHtml = useMemo(() => {
     if (!html) return '';
-    if (!highlights || highlights.length === 0) return html;
+    const allTerms = Array.from(
+      new Set([...highlights, ...notes.map((n) => n.quote)])
+    ).filter((t) => t && t.trim().length >= 2);
+
+    if (allTerms.length === 0) return html;
 
     let result = html;
-    const sortedHighlights = [...highlights].sort((a, b) => b.length - a.length);
+    const sortedTerms = [...allTerms].sort((a, b) => b.length - a.length);
 
-    for (const hText of sortedHighlights) {
-      if (!hText || hText.trim().length < 2) continue;
+    for (const hText of sortedTerms) {
       const escaped = hText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`(?![^<]*>)(${escaped})`, 'gi');
+      const hasNote = noteQuotesSet.has(hText.trim().toLowerCase());
+      const markClass = hasNote ? theme.noteHighlightClass : theme.highlightClass;
       result = result.replace(
         regex,
-        '<mark class="bg-yellow-300 text-neutral-900 px-0.5 rounded-sm cursor-pointer">$1</mark>'
+        `<mark data-has-note="${hasNote ? 'true' : 'false'}" class="${markClass}" title="${
+          hasNote ? 'Click to view sticky note' : 'Right-click to clear highlight'
+        }">$1</mark>`
       );
     }
     return result;
-  }, [html, highlights]);
+  }, [html, highlights, notes, noteQuotesSet, theme.highlightClass, theme.noteHighlightClass]);
 
   const handleApplyHighlight = () => {
     if (selectedText) {
@@ -120,20 +174,26 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
     window.getSelection()?.removeAllRanges();
   };
 
-  const handleOpenNoteDialog = () => {
+  const handleOpenNotePopover = () => {
+    const pos = menuPos ?? clampCoords(200, 200, 300, 220);
     setMenuPos(null);
+    setActiveNoteId(null);
     setDraftNote('');
-    setIsNoteModalOpen(true);
+    setNotePopoverPos(clampCoords(pos.x, pos.y, 300, 230));
     window.getSelection()?.removeAllRanges();
   };
 
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedText && draftNote.trim()) {
+      if (activeNoteId) {
+        removeNote(paragraphId, activeNoteId);
+      }
       addHighlight(paragraphId, selectedText);
       addNote(paragraphId, selectedText, draftNote.trim());
     }
-    setIsNoteModalOpen(false);
+    setNotePopoverPos(null);
+    setActiveNoteId(null);
     setDraftNote('');
   };
 
@@ -151,35 +211,44 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
         ref={containerRef}
         onContextMenu={handleContextMenu}
         onTouchEnd={handleTouchEnd}
+        onClick={handlePassageClick}
         dangerouslySetInnerHTML={{ __html: processedHtml }}
-        className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed select-text text-sm sm:text-base"
+        className={`max-w-none select-text space-y-3 [&_p]:leading-relaxed [&_h3]:font-bold [&_h4]:font-semibold ${sizeTokens.passage}`}
       />
 
+      {/* Sticky Notes Summary Shelf (accessible overview + inline popover trigger) */}
       {notes.length > 0 && (
-        <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-            <StickyNote className="w-3.5 h-3.5" />
-            Passage Sticky Notes ({notes.length})
+        <div className={`mt-5 pt-3 border-t space-y-2 ${theme.border}`}>
+          <span className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <StickyNote className="w-3.5 h-3.5 text-amber-600" />
+            Sticky Notes ({notes.length})
           </span>
           <div className="grid grid-cols-1 gap-2">
             {notes.map((n) => (
               <div
                 key={n.id}
-                className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs flex items-start justify-between gap-2"
+                className={`p-2.5 rounded-[4px] text-xs flex items-start justify-between gap-2 ${theme.stickyCard}`}
               >
-                <div className="space-y-1">
-                  <div className="italic text-slate-500 dark:text-slate-400 line-clamp-1">
-                    &ldquo;{n.quote}&rdquo;
-                  </div>
-                  <div className="font-medium text-slate-900 dark:text-amber-100">
-                    {n.noteText}
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  data-note-trigger="true"
+                  onClick={(e) => {
+                    setActiveNoteId(n.id);
+                    setSelectedText(n.quote);
+                    setDraftNote(n.noteText);
+                    setNotePopoverPos(clampCoords(e.clientX, e.clientY + 8, 300, 230));
+                  }}
+                  className="text-left space-y-0.5 flex-1 min-w-0 cursor-pointer"
+                >
+                  <div className="italic opacity-75 line-clamp-1">&ldquo;{n.quote}&rdquo;</div>
+                  <div className="font-medium leading-snug">{n.noteText}</div>
+                </button>
                 <button
                   type="button"
                   onClick={() => removeNote(paragraphId, n.id)}
-                  className="text-slate-400 hover:text-rose-500 p-1 shrink-0"
+                  className="opacity-70 hover:opacity-100 hover:text-rose-600 p-1 shrink-0 cursor-pointer"
                   title="Delete note"
+                  aria-label="Delete note"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -189,87 +258,128 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
         </div>
       )}
 
+      {/* Right-Click Inspera Context Menu */}
       {menuPos && (
         <div
           id="ielts-highlight-menu"
+          role="menu"
           style={{
             top: `${menuPos.y}px`,
             left: `${menuPos.x}px`,
           }}
-          className="fixed z-50 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1 text-xs text-slate-200 min-w-[180px] animate-in fade-in zoom-in-95 duration-100"
+          className={`fixed z-50 rounded-[4px] py-1 text-xs min-w-[190px] ${theme.popover}`}
         >
           <button
             type="button"
+            role="menuitem"
             onClick={handleApplyHighlight}
-            className="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center gap-2 text-yellow-300 font-medium transition-colors"
+            className="w-full text-left px-3 py-2 hover:bg-black/5 flex items-center gap-2 font-medium transition-colors cursor-pointer"
           >
-            <Highlighter className="w-3.5 h-3.5 text-yellow-400" />
-            Highlight (Yellow)
+            <Highlighter className="w-3.5 h-3.5 text-amber-500" />
+            Highlight
           </button>
           <button
             type="button"
-            onClick={handleOpenNoteDialog}
-            className="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center gap-2 text-amber-300 font-medium transition-colors border-t border-slate-800"
+            role="menuitem"
+            onClick={handleOpenNotePopover}
+            className={`w-full text-left px-3 py-2 hover:bg-black/5 flex items-center gap-2 font-medium transition-colors border-t cursor-pointer ${theme.border}`}
           >
-            <StickyNote className="w-3.5 h-3.5 text-amber-400" />
-            Add Sticky Note
+            <StickyNote className="w-3.5 h-3.5 text-amber-600" />
+            Notes
           </button>
           <button
             type="button"
+            role="menuitem"
             onClick={handleClearHighlight}
-            className="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center gap-2 text-slate-300 hover:text-white transition-colors border-t border-slate-800"
+            className={`w-full text-left px-3 py-2 hover:bg-black/5 flex items-center gap-2 transition-colors border-t cursor-pointer ${theme.border}`}
           >
-            <X className="w-3.5 h-3.5 text-slate-400" />
+            <X className="w-3.5 h-3.5" />
             Clear Highlight
           </button>
         </div>
       )}
 
-      {isNoteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveNote}
-            className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-5 text-white shadow-2xl space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold flex items-center gap-2 text-amber-400">
-                <StickyNote className="w-4 h-4" />
-                Add Sticky Note
-              </h4>
-              <button
-                type="button"
-                onClick={() => setIsNoteModalOpen(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-xs text-slate-400 italic bg-slate-950 p-2.5 rounded border border-slate-800 line-clamp-2">
+      {/* Anchored Inline Sticky Note Popover */}
+      {notePopoverPos && (
+        <div
+          id="ielts-note-popover"
+          role="dialog"
+          aria-label="Sticky note editor"
+          style={{
+            top: `${notePopoverPos.y}px`,
+            left: `${notePopoverPos.x}px`,
+          }}
+          className={`fixed z-50 w-[290px] rounded-[6px] overflow-hidden ${theme.popover}`}
+        >
+          <div className="bg-amber-400 text-neutral-950 px-3 py-1.5 flex items-center justify-between text-xs font-bold">
+            <span className="flex items-center gap-1.5">
+              <StickyNote className="w-3.5 h-3.5" />
+              {activeNoteId ? 'Sticky Note' : 'New Sticky Note'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setNotePopoverPos(null);
+                setActiveNoteId(null);
+              }}
+              className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
+              aria-label="Close note"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveNote} className="p-3 space-y-2.5">
+            <div className={`text-[11px] italic px-2 py-1.5 rounded-[3px] line-clamp-2 ${theme.cardMuted}`}>
               &ldquo;{selectedText}&rdquo;
             </div>
+
             <textarea
               required
               autoFocus
               rows={3}
               value={draftNote}
               onChange={(e) => setDraftNote(e.target.value)}
-              placeholder="Write your note for this passage excerpt..."
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 p-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+              placeholder="Write your passage note..."
+              className={`w-full rounded-[4px] border p-2 text-xs focus:outline-none ${theme.input}`}
             />
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsNoteModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300 hover:bg-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
-              >
-                Save Note
-              </button>
+
+            <div className="flex items-center justify-between gap-2">
+              {activeNoteId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeNote(paragraphId, activeNoteId);
+                    setNotePopoverPos(null);
+                    setActiveNoteId(null);
+                  }}
+                  className="text-xs text-rose-600 hover:text-rose-700 font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Delete
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotePopoverPos(null);
+                    setActiveNoteId(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-[4px] text-xs font-medium cursor-pointer ${theme.secondaryButton}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className={`px-3 py-1 rounded-[4px] text-xs font-semibold cursor-pointer ${theme.accentButton}`}
+                >
+                  Save
+                </button>
+              </div>
             </div>
           </form>
         </div>

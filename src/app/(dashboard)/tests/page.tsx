@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { isSubscriptionActive } from '@/lib/utils';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   BookOpen,
   Headphones,
@@ -19,10 +24,7 @@ import {
   Loader2,
   CheckCircle2,
   Monitor,
-  Smartphone,
-  Keyboard,
-  MousePointer2,
-  ArrowRight,
+  ArrowUpRight,
 } from 'lucide-react';
 
 interface MockTestItem {
@@ -35,40 +37,38 @@ interface MockTestItem {
   created_at?: string;
 }
 
+type ModuleFilter = 'all' | 'reading' | 'listening' | 'writing' | 'speaking';
+
 const MODULE_CONFIG = {
   reading: {
     label: 'Reading',
     icon: BookOpen,
-    color: 'text-blue-600 dark:text-blue-400',
-    badge: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
-    time: '60 minutes',
-    questions: '40 questions (3 passages)',
+    time: '60 min',
+    questions: '40 questions · 3 passages',
+    surfaceNote: 'Authentic Inspera CD-IELTS split-screen UI',
   },
   listening: {
     label: 'Listening',
     icon: Headphones,
-    color: 'text-purple-600 dark:text-purple-400',
-    badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
-    time: '30 minutes',
-    questions: '40 questions (4 sections)',
+    time: '30 min',
+    questions: '40 questions · 4 sections',
+    surfaceNote: 'Locked-seek Inspera audio exam engine',
   },
   writing: {
     label: 'Writing',
     icon: PenTool,
-    color: 'text-emerald-600 dark:text-emerald-400',
-    badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-    time: '60 minutes',
+    time: '60 min',
     questions: 'Task 1 (150w) & Task 2 (250w)',
+    surfaceNote: 'Inspera dual-task editor with AI Examiner',
   },
   speaking: {
     label: 'Speaking',
     icon: Mic,
-    color: 'text-amber-600 dark:text-amber-400',
-    badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-    time: '11–14 minutes',
-    questions: 'Parts 1, 2 (Cue card), & 3',
+    time: '11–14 min',
+    questions: 'Parts 1, 2 (Cue Card) & 3',
+    surfaceNote: 'Live speech interview studio + transcript',
   },
-};
+} as const;
 
 const DEFAULT_FALLBACK_TESTS: MockTestItem[] = [
   {
@@ -105,9 +105,7 @@ export default function TestsCatalogPage() {
   const router = useRouter();
   const [tests, setTests] = useState<MockTestItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedModule, setSelectedModule] = useState<
-    'all' | 'reading' | 'listening' | 'writing' | 'speaking'
-  >('all');
+  const [selectedModule, setSelectedModule] = useState<ModuleFilter>('all');
   const [isUserPro, setIsUserPro] = useState<boolean>(false);
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
   const [pendingMobileTest, setPendingMobileTest] = useState<MockTestItem | null>(null);
@@ -167,6 +165,22 @@ export default function TestsCatalogPage() {
     loadTestsAndUser();
   }, []);
 
+  const moduleCounts = useMemo(() => {
+    const counts: Record<ModuleFilter, number> = {
+      all: tests.length,
+      reading: 0,
+      listening: 0,
+      writing: 0,
+      speaking: 0,
+    };
+    tests.forEach((t) => {
+      if (t.module_type in counts) {
+        counts[t.module_type] += 1;
+      }
+    });
+    return counts;
+  }, [tests]);
+
   const filteredTests = useMemo(() => {
     if (selectedModule === 'all') return tests;
     return tests.filter((t) => t.module_type === selectedModule);
@@ -188,224 +202,201 @@ export default function TestsCatalogPage() {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 py-2">
-      {/* Catalog Header Banner */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-6 dark:border-slate-800">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            Inspera CD-IELTS Exam Engine
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+    <div className="space-y-8 pb-10">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
+        <div className="space-y-2">
+          <Badge variant="secondary" className="gap-1.5 font-mono uppercase tracking-wider text-[11px]">
+            <Sparkles className="h-3 w-3" />
+            Inspera CD-IELTS Exam Suite
+          </Badge>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
             Full Mock Test Catalog
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Practice in the exact interface used by British Council &amp; IDP for Computer-Delivered IELTS.
+          <p className="text-sm text-muted-foreground max-w-2xl">
+            Sit full timed exams inside the authentic British Council &amp; IDP Computer-Delivered test interface, plus live AI Writing &amp; Speaking evaluation.
           </p>
         </div>
 
         {!isUserPro && (
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-500 transition-all w-fit"
-          >
-            <Sparkles className="h-4 w-4" />
-            Upgrade to Pro
+          <Link href="/pricing" className={buttonVariants({ size: 'sm', className: 'w-fit gap-1.5' })}>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Upgrade to Pro</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         )}
       </div>
 
-      {/* PC Advisory Notice on Mobile / Tablet */}
+      {/* Desktop Hardware Notice for Mobile / Tablet Viewports */}
       {isMobileDevice && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-4 dark:border-amber-900/50 dark:bg-amber-950/30 flex items-start gap-3">
-          <Monitor className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-            <span className="font-bold">Official CD-IELTS Exam Advice:</span> Since your real IELTS exam is conducted on a desktop computer at the test centre, we recommend taking full mock tests on a <strong>PC with Google Chrome, a physical keyboard, and a mouse</strong> for the proper exam experience.
-          </div>
-        </div>
+        <Card className="border-amber-500/30 bg-amber-500/5">
+          <CardContent className="flex items-start gap-3 p-4">
+            <Monitor className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs text-muted-foreground leading-relaxed">
+              <span className="font-semibold text-foreground">CD-IELTS Hardware Recommendation:</span>{' '}
+              Your official test at the centre is taken on a desktop PC. For full split-screen highlighting, real keyboard pacing, and authentic layout accuracy, use{' '}
+              <span className="font-medium text-foreground">Google Chrome on a desktop or laptop</span>.
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Module Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {(
-          [
-            { id: 'all', label: 'All Modules' },
-            { id: 'reading', label: 'Reading' },
-            { id: 'listening', label: 'Listening' },
-            { id: 'writing', label: 'Writing' },
-            { id: 'speaking', label: 'Speaking' },
-          ] as const
-        ).map((tab) => {
-          const isActive = selectedModule === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setSelectedModule(tab.id)}
-              className={`rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all ${
-                isActive
-                  ? 'bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-900'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        value={selectedModule}
+        onValueChange={(value) => setSelectedModule(value as ModuleFilter)}
+      >
+        <TabsList className="max-w-full overflow-x-auto">
+          {(
+            [
+              { id: 'all', label: 'All Modules' },
+              { id: 'reading', label: 'Reading' },
+              { id: 'listening', label: 'Listening' },
+              { id: 'writing', label: 'Writing' },
+              { id: 'speaking', label: 'Speaking' },
+            ] as const
+          ).map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5">
+              <span>{tab.label}</span>
+              <span className="font-mono tabular-nums text-[11px] opacity-70">
+                {moduleCounts[tab.id]}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      {/* Tests Grid */}
+      {/* Catalog Grid */}
       {loading ? (
-        <div className="flex h-56 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <div className="flex h-56 items-center justify-center rounded-xl border border-border bg-card">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : filteredTests.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 p-12 text-center dark:border-slate-800">
-          <FileText className="mx-auto h-10 w-10 text-slate-400 dark:text-slate-600" />
-          <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-            No mock tests found
-          </h3>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            No mock tests match the selected filter. Try selecting a different module tab.
-          </p>
-        </div>
+        <Card className="border-dashed">
+          <CardContent className="py-14 text-center space-y-2">
+            <FileText className="mx-auto h-8 w-8 text-muted-foreground" />
+            <h3 className="text-sm font-medium text-foreground">No mock tests found</h3>
+            <p className="text-xs text-muted-foreground">
+              No mock tests match this module filter yet. Switch tabs to view other modules.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTests.map((test) => {
             const config = MODULE_CONFIG[test.module_type] || MODULE_CONFIG.reading;
             const ModuleIcon = config.icon;
             const isLocked = test.is_premium && !isUserPro;
 
             return (
-              <div
+              <Card
                 key={test.id}
-                className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-all hover:border-blue-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500"
+                className="group flex flex-col justify-between transition-colors hover:border-foreground/30"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${config.badge}`}
-                    >
-                      <ModuleIcon className="h-3.5 w-3.5" />
-                      {config.label}
-                    </span>
+                <CardContent className="p-5 flex-1 flex flex-col justify-between space-y-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="gap-1.5 font-mono text-[11px] uppercase tracking-wider">
+                        <ModuleIcon className="h-3 w-3" />
+                        <span>{config.label}</span>
+                      </Badge>
 
-                    {test.is_premium ? (
-                      isLocked ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          <Lock className="h-3 w-3" /> Pro Only
-                        </span>
+                      {test.is_premium ? (
+                        isLocked ? (
+                          <Badge variant="warning" className="gap-1">
+                            <Lock className="h-3 w-3" />
+                            <span>Pro Only</span>
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="gap-1">
+                            <Unlock className="h-3 w-3" />
+                            <span>Pro</span>
+                          </Badge>
+                        )
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
-                          <Unlock className="h-3 w-3" /> Pro
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>Free</span>
+                        </Badge>
+                      )}
+                    </div>
+
+                    <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
+                      {test.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {config.surfaceNote}
+                    </p>
+
+                    <div className="mt-4 space-y-1.5 border-t border-border pt-4 text-xs text-muted-foreground">
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5" />
+                          Duration
                         </span>
-                      )
+                        <span className="font-mono tabular-nums text-foreground font-medium">
+                          {config.time}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <FileText className="h-3.5 w-3.5" />
+                          Format
+                        </span>
+                        <span className="text-foreground font-medium text-right">
+                          {config.questions}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    {isLocked ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full gap-1.5"
+                        onClick={() => router.push('/pricing')}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Unlock with Pro</span>
+                      </Button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> Free
-                      </span>
+                      <Button
+                        type="button"
+                        variant="default"
+                        className="w-full gap-1.5"
+                        onClick={() => handleStartExam(test)}
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>Start Mock Exam</span>
+                      </Button>
                     )}
                   </div>
-
-                  <h3 className="mt-4 text-base font-bold text-slate-900 group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400 transition-colors">
-                    {test.title}
-                  </h3>
-
-                  <div className="mt-4 space-y-2 text-xs text-slate-500 dark:text-slate-400">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{config.time}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{config.questions}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  {isLocked ? (
-                    <button
-                      onClick={() => router.push('/pricing')}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60 transition-colors"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Unlock with Pro</span>
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleStartExam(test)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-500 transition-colors"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Start Mock Exam</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+                </CardContent>
+              </Card>
             );
           })}
         </div>
       )}
 
       {/* Pre-Launch Mobile Confirmation Modal */}
-      {pendingMobileTest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 space-y-5">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                <Monitor className="h-3.5 w-3.5" />
-                CD-IELTS Desktop Recommendation
-              </span>
-              <div className="flex items-center gap-1 text-slate-400">
-                <Smartphone className="h-4 w-4 text-rose-500" />
-                <ArrowRight className="h-3.5 w-3.5" />
-                <Monitor className="h-4 w-4 text-emerald-500" />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Taking a CD-IELTS Test on Mobile?
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Since your official IELTS exam is conducted on a computer at the test centre, we strongly recommend using a <strong>PC with Google Chrome, a full keyboard, and a mouse</strong> to get the full, realistic exam experience.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
-              <div className="flex items-center gap-2">
-                <Keyboard className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span>Practice real typing speed &amp; keyboard navigation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <MousePointer2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>Use side-by-side split screen &amp; right-click highlighting</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setPendingMobileTest(null)}
-                className="w-full sm:w-1/2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = pendingMobileTest;
-                  setPendingMobileTest(null);
-                  router.push(`/exam/${target.id}/${target.module_type}`);
-                }}
-                className="w-full sm:w-1/2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-500 shadow-xs"
-              >
-                Continue on Mobile
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(pendingMobileTest)}
+        onOpenChange={(open) => {
+          if (!open) setPendingMobileTest(null);
+        }}
+        title="Taking a CD-IELTS Exam on Mobile?"
+        description="Official British Council & IDP tests run on a desktop PC with Google Chrome, a full keyboard, and a mouse for side-by-side split view and right-click highlights. Continue on mobile to preview, or switch to desktop for real test conditions."
+        cancelLabel="Cancel"
+        confirmLabel="Continue on Mobile"
+        onConfirm={() => {
+          if (!pendingMobileTest) return;
+          const target = pendingMobileTest;
+          setPendingMobileTest(null);
+          router.push(`/exam/${target.id}/${target.module_type}`);
+        }}
+      />
     </div>
   );
 }

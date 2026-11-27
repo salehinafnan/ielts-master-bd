@@ -4,6 +4,9 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { StickyNoteItem } from '@/lib/types';
 
+export type ExamContrast = 'white' | 'black' | 'yellow';
+export type ExamTextSize = 'standard' | 'large' | 'xlarge';
+
 export interface ExamState {
   activeTestId: string | null;
   answers: Record<number, string>;
@@ -12,12 +15,16 @@ export interface ExamState {
   notes: Record<string, StickyNoteItem[]>;
   remainingSeconds: number;
   examEndsAt: number | null;
+  examContrast: ExamContrast;
+  examTextSize: ExamTextSize;
   setAnswer: (questionNumber: number, answer: string) => void;
   toggleFlag: (questionNumber: number) => void;
   addHighlight: (paragraphId: string, text: string) => void;
   removeHighlight: (paragraphId: string, text: string) => void;
   addNote: (paragraphId: string, quote: string, noteText: string) => void;
   removeNote: (paragraphId: string, noteId: string) => void;
+  setExamContrast: (contrast: ExamContrast) => void;
+  setExamTextSize: (size: ExamTextSize) => void;
   tickTimer: () => void;
   resetExam: () => void;
   initExam: (testId: string, totalSeconds: number) => void;
@@ -33,6 +40,8 @@ export const useExamStore = create<ExamState>()(
       notes: {},
       remainingSeconds: 0,
       examEndsAt: null,
+      examContrast: 'white',
+      examTextSize: 'standard',
       setAnswer: (questionNumber, answer) =>
         set((state) => ({
           answers: { ...state.answers, [questionNumber]: answer },
@@ -87,6 +96,8 @@ export const useExamStore = create<ExamState>()(
             },
           };
         }),
+      setExamContrast: (contrast) => set({ examContrast: contrast }),
+      setExamTextSize: (size) => set({ examTextSize: size }),
       tickTimer: () =>
         set((state) => {
           if (state.examEndsAt) {

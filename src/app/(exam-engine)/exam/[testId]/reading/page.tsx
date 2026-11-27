@@ -3,13 +3,16 @@
 import React, { useEffect, useState, useMemo, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
-import { useExamStore } from '@/store/useExamStore';
+import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { InsperaFooter } from '@/components/exam/InsperaFooter';
 import { HighlightableText } from '@/components/exam/HighlightableText';
 import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
-import { Loader2, AlertCircle, BookOpen, HelpCircle } from 'lucide-react';
+import { SplitPaneLayout } from '@/components/exam/SplitPaneLayout';
+import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import { appToast } from '@/components/ui/toast';
+import { Loader2, AlertCircle, BookOpen, HelpCircle, Highlighter } from 'lucide-react';
 
 function ReadingExamContent() {
   const params = useParams();
@@ -17,7 +20,7 @@ function ReadingExamContent() {
   const testId = params?.testId as string;
 
   const [content, setContent] = useState<ReadingListeningTestContent | null>(null);
-  const [testTitle, setTestTitle] = useState<string>('IELTS Reading Test');
+  const [testTitle, setTestTitle] = useState<string>('IELTS Academic Reading');
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<number>(1);
@@ -29,6 +32,11 @@ function ReadingExamContent() {
   const answers = useExamStore((state) => state.answers);
   const initExam = useExamStore((state) => state.initExam);
   const resetExam = useExamStore((state) => state.resetExam);
+  const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
+  const examTextSize: ExamTextSize = useExamStore((state) => state.examTextSize ?? 'standard');
+
+  const theme = INSPERA_CONTRAST_THEMES[examContrast];
+  const sizeTokens = INSPERA_TEXT_SIZES[examTextSize];
 
   useEffect(() => {
     if (!testId) return;
@@ -56,9 +64,9 @@ function ReadingExamContent() {
           setContent(parsedContent);
           initExam(`${testId}:reading`, 3600);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
-          setErrorMsg(err.message || 'An unexpected error occurred.');
+          setErrorMsg(err instanceof Error ? err.message : 'An unexpected error occurred.');
         }
       } finally {
         if (isMounted) {
@@ -86,7 +94,7 @@ function ReadingExamContent() {
 
   const footerSections = useMemo(() => {
     if (!content?.sections || content.sections.length === 0) {
-      return [{ start: 1, end: 40, label: 'Reading Passage' }];
+      return [{ start: 1, end: 40, label: 'Passage 1' }];
     }
     return content.sections.map((sec, idx) => {
       const qNums = sec.questions.map((q) => q.questionNumber);
@@ -121,6 +129,15 @@ function ReadingExamContent() {
     }, 60);
   };
 
+  const handleSelectSection = (secIdx: number) => {
+    setActiveSectionIdx(secIdx);
+    const sec = content?.sections?.[secIdx];
+    const firstQ = sec?.questions?.[0]?.questionNumber;
+    if (firstQ) {
+      setCurrentQuestion(firstQ);
+    }
+  };
+
   const handleSubmit = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -144,32 +161,41 @@ function ReadingExamContent() {
       startTransition(() => {
         router.push(`/exam/${testId}/results/${data.attemptId}`);
       });
-    } catch (err: any) {
-      alert(`Submission Error: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to submit Reading test.';
+      appToast.error('Submission Error', msg);
       setIsSubmitting(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="h-[100dvh] w-screen flex flex-col items-center justify-center bg-slate-950 text-white gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-slate-400 text-sm">Loading IELTS Reading Test...</p>
+      <div
+        className={`h-[100dvh] w-screen flex flex-col items-center justify-center gap-3 ${theme.shell}`}
+      >
+        <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
+        <p className={`text-sm font-medium ${theme.mutedText}`}>
+          Loading IELTS Reading Test...
+        </p>
       </div>
     );
   }
 
   if (errorMsg || !content) {
     return (
-      <div className="h-[100dvh] w-screen flex flex-col items-center justify-center bg-slate-950 text-white p-6">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 p-6 rounded-2xl text-center space-y-4">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
-          <h2 className="text-xl font-bold">Failed to Load Exam</h2>
-          <p className="text-slate-400 text-sm">{errorMsg || 'Test content could not be retrieved.'}</p>
+      <div
+        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+      >
+        <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
+          <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h2 className="text-lg font-bold">Failed to Load Exam</h2>
+          <p className={`text-sm ${theme.mutedText}`}>
+            {errorMsg || 'Test content could not be retrieved.'}
+          </p>
           <button
             type="button"
             onClick={() => router.push('/tests')}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium transition-colors"
+            className={`px-4 py-2 rounded-[4px] text-sm font-semibold cursor-pointer ${theme.accentButton}`}
           >
             Back to Tests Catalog
           </button>
@@ -180,9 +206,102 @@ function ReadingExamContent() {
 
   const currentSection = content.sections[activeSectionIdx] || content.sections[0];
 
+  const leftPaneContent = (
+    <div className="p-4 sm:p-6 flex flex-col flex-1">
+      {content.sections.length > 1 && (
+        <div
+          className={`hidden lg:flex items-center justify-between gap-2 border-b pb-3 mb-4 shrink-0 flex-wrap ${theme.border}`}
+        >
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {content.sections.map((sec, idx) => {
+              const range = footerSections[idx];
+              return (
+                <button
+                  key={sec.sectionNumber}
+                  type="button"
+                  onClick={() => handleSelectSection(idx)}
+                  className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
+                    activeSectionIdx === idx ? theme.activeTab : theme.idleTab
+                  }`}
+                >
+                  {sec.title || `Passage ${sec.sectionNumber}`}{' '}
+                  {range ? `(Q${range.start}–${range.end})` : ''}
+                </button>
+              );
+            })}
+          </div>
+          <span className={`text-[11px] inline-flex items-center gap-1 ${theme.mutedText}`}>
+            <Highlighter className="w-3 h-3" />
+            Right-click text to highlight or add note
+          </span>
+        </div>
+      )}
+
+      <div className="flex-1">
+        <div className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${theme.accentText}`}>
+          Reading Passage {currentSection.sectionNumber}
+        </div>
+        <h2 className={`font-bold mb-4 ${sizeTokens.heading}`}>
+          {currentSection.title || `Reading Passage ${currentSection.sectionNumber}`}
+        </h2>
+        <HighlightableText
+          paragraphId={`passage-${testId}-${currentSection.sectionNumber}`}
+          html={
+            currentSection.passageHtml ||
+            '<p class="italic opacity-70">No passage text provided for this section.</p>'
+          }
+        />
+      </div>
+    </div>
+  );
+
+  const rightPaneContent = (
+    <div className="p-4 sm:p-6 space-y-6 pb-8">
+      {content.sections.map((sec, secIdx) => {
+        const isCurrent = secIdx === activeSectionIdx;
+        const range = footerSections[secIdx];
+        return (
+          <div key={sec.sectionNumber} className="space-y-3.5">
+            <div
+              className={`sticky top-0 z-10 py-2 backdrop-blur-xs flex items-center justify-between gap-2 ${theme.stickyHeader}`}
+            >
+              <h3 className={`text-xs sm:text-sm font-bold uppercase tracking-wider ${theme.mutedText}`}>
+                {sec.title || `Part ${sec.sectionNumber}`}
+                {range ? ` · Questions ${range.start}–${range.end}` : ''}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSectionIdx(secIdx);
+                  setMobileViewPane('passage');
+                }}
+                className={`text-xs font-semibold hover:underline cursor-pointer ${theme.accentText} ${
+                  isCurrent ? 'lg:hidden' : ''
+                }`}
+              >
+                View Passage
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {sec.questions.map((q) => (
+                <QuestionRenderer
+                  key={q.questionNumber}
+                  question={q}
+                  questionNumber={q.questionNumber}
+                  isActive={currentQuestion === q.questionNumber}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div className="h-[100dvh] overflow-hidden flex flex-col bg-slate-100 dark:bg-slate-950 select-none">
-      <MobileExamWarning moduleName="Academic Reading" />
+    <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
+      <MobileExamWarning moduleName="Academic Reading" variant="inspera" />
 
       <InsperaHeader
         testTitle={testTitle}
@@ -192,18 +311,16 @@ function ReadingExamContent() {
       />
 
       {/* Mobile / Tablet Pane Switcher & Passage Tabs */}
-      <div className="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex flex-col gap-2 shrink-0">
+      <div className={`lg:hidden px-3 py-2 flex flex-col gap-2 shrink-0 ${theme.subbar}`}>
         {content.sections.length > 1 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {content.sections.map((sec, idx) => (
               <button
-                key={idx}
+                key={sec.sectionNumber}
                 type="button"
-                onClick={() => setActiveSectionIdx(idx)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                  activeSectionIdx === idx
-                    ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                onClick={() => handleSelectSection(idx)}
+                className={`px-2.5 py-1 rounded-[4px] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeSectionIdx === idx ? theme.activeTab : theme.idleTab
                 }`}
               >
                 {sec.title || `Passage ${sec.sectionNumber}`}
@@ -212,14 +329,12 @@ function ReadingExamContent() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => setMobileViewPane('passage')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-              mobileViewPane === 'passage'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                : 'text-slate-600 dark:text-slate-400'
+            className={`flex items-center justify-center gap-1.5 rounded-[4px] py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileViewPane === 'passage' ? theme.activeTab : theme.idleTab
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -228,10 +343,8 @@ function ReadingExamContent() {
           <button
             type="button"
             onClick={() => setMobileViewPane('questions')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-              mobileViewPane === 'questions'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                : 'text-slate-600 dark:text-slate-400'
+            className={`flex items-center justify-center gap-1.5 rounded-[4px] py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mobileViewPane === 'questions' ? theme.activeTab : theme.idleTab
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" />
@@ -240,90 +353,14 @@ function ReadingExamContent() {
         </div>
       </div>
 
-      <main className="flex-1 flex overflow-hidden">
-        {/* Left Pane: Passage with Highlighting */}
-        <section
-          className={`w-full lg:w-1/2 overflow-y-auto p-4 sm:p-6 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex-col ${
-            mobileViewPane === 'passage' ? 'flex' : 'hidden lg:flex'
-          }`}
-        >
-          {content.sections.length > 1 && (
-            <div className="hidden lg:flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-4 shrink-0 flex-wrap">
-              {content.sections.map((sec, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setActiveSectionIdx(idx)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    activeSectionIdx === idx
-                      ? 'bg-slate-900 text-white dark:bg-blue-600 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {sec.title || `Passage ${sec.sectionNumber}`}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex-1">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-              {currentSection.title || `Reading Passage ${currentSection.sectionNumber}`}
-            </h2>
-            <HighlightableText
-              paragraphId={`passage-${testId}-${currentSection.sectionNumber}`}
-              html={
-                currentSection.passageHtml ||
-                '<p className="text-slate-500 italic">No passage text provided for this section.</p>'
-              }
-            />
-          </div>
-        </section>
-
-        {/* Right Pane: Question Renderer */}
-        <section
-          className={`w-full lg:w-1/2 overflow-y-auto p-4 sm:p-6 bg-slate-50 dark:bg-slate-950/80 space-y-6 ${
-            mobileViewPane === 'questions' ? 'block' : 'hidden lg:block'
-          }`}
-        >
-          <div className="space-y-6">
-            {content.sections.map((sec, secIdx) => {
-              const isCurrent = secIdx === activeSectionIdx;
-              return (
-                <div key={sec.sectionNumber} className="space-y-4">
-                  <div className="sticky top-0 z-10 py-2 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                      {sec.title || `Section ${sec.sectionNumber}`} Questions
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSectionIdx(secIdx);
-                        setMobileViewPane('passage');
-                      }}
-                      className={`text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline ${
-                        isCurrent ? 'lg:hidden' : ''
-                      }`}
-                    >
-                      View Passage
-                    </button>
-                  </div>
-
-                  <div className="space-y-4">
-                    {sec.questions.map((q) => (
-                      <QuestionRenderer
-                        key={q.questionNumber}
-                        question={q}
-                        questionNumber={q.questionNumber}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
+      {/* Draggable Split-Screen Exam Content */}
+      <SplitPaneLayout
+        mobileView={mobileViewPane === 'passage' ? 'left' : 'right'}
+        leftPane={leftPaneContent}
+        rightPane={rightPaneContent}
+        leftClassName={theme.pane}
+        rightClassName={theme.paneSecondary}
+      />
 
       <InsperaFooter
         totalQuestions={totalQuestions}
@@ -339,8 +376,8 @@ export default function ReadingExamPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 text-white">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+        <div className="flex min-h-screen items-center justify-center bg-[#eef1f5] text-[#111827]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0052cc]" />
         </div>
       }
     >

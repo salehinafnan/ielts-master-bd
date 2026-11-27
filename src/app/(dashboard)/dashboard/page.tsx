@@ -7,6 +7,9 @@ import { createClient } from '@/lib/supabase/client';
 import UniversityMatcher from '@/components/dashboard/UniversityMatcher';
 import WeaknessAnalytics from '@/components/dashboard/WeaknessAnalytics';
 import BanglaBlindspotDashboard from '@/components/dashboard/BanglaBlindspotDashboard';
+import { Card } from '@/components/ui/card';
+import { Badge, BadgeProps } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import {
   History,
   BookOpen,
@@ -71,12 +74,23 @@ export default function DashboardPage() {
           .order('completed_at', { ascending: false })
           .limit(10);
 
+        const getJoinedTitle = (tests: unknown): string | undefined => {
+          if (Array.isArray(tests)) {
+            const first = tests[0] as { title?: string } | undefined;
+            return first?.title;
+          }
+          if (tests && typeof tests === 'object') {
+            return (tests as { title?: string }).title;
+          }
+          return undefined;
+        };
+
         if (attemptsData && attemptsData.length > 0) {
           const testIdsWithoutTitle = attemptsData
-            .filter((a: any) => !a.tests?.title)
-            .map((a: any) => a.test_id);
+            .filter((a) => !getJoinedTitle(a.tests))
+            .map((a) => String(a.test_id));
 
-          let titleMap: Record<string, string> = {};
+          const titleMap: Record<string, string> = {};
           if (testIdsWithoutTitle.length > 0) {
             const { data: testsData } = await supabase
               .from('tests')
@@ -90,18 +104,18 @@ export default function DashboardPage() {
             }
           }
 
-          const formatted: RecentAttempt[] = attemptsData.map((a: any) => {
+          const formatted: RecentAttempt[] = attemptsData.map((a) => {
             const testTitle =
-              a.tests?.title ||
-              titleMap[a.test_id] ||
-              `${(a.module_type || 'Practice').toUpperCase()} Practice Test`;
+              getJoinedTitle(a.tests) ||
+              titleMap[String(a.test_id)] ||
+              `${(String(a.module_type || 'Practice')).toUpperCase()} Practice Test`;
             return {
-              id: a.id,
-              test_id: a.test_id,
-              module_type: a.module_type,
+              id: String(a.id),
+              test_id: String(a.test_id),
+              module_type: String(a.module_type),
               band_score: Number(a.band_score),
               raw_score: a.raw_score !== null ? Number(a.raw_score) : null,
-              completed_at: a.completed_at,
+              completed_at: String(a.completed_at),
               test_title: testTitle,
             };
           });
@@ -128,67 +142,51 @@ export default function DashboardPage() {
     const mod = (moduleType || '').toLowerCase();
     switch (mod) {
       case 'reading':
-        return <BookOpen className="h-3.5 w-3.5 text-blue-500" />;
+        return <BookOpen className="h-3 w-3 text-sky-600 dark:text-sky-400" />;
       case 'listening':
-        return <Headphones className="h-3.5 w-3.5 text-purple-500" />;
+        return <Headphones className="h-3 w-3 text-violet-600 dark:text-violet-400" />;
       case 'writing':
-        return <PenTool className="h-3.5 w-3.5 text-emerald-500" />;
+        return <PenTool className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />;
       case 'speaking':
-        return <Mic className="h-3.5 w-3.5 text-amber-500" />;
+        return <Mic className="h-3 w-3 text-amber-600 dark:text-amber-400" />;
       default:
-        return <BookOpen className="h-3.5 w-3.5 text-slate-500" />;
+        return <BookOpen className="h-3 w-3 text-muted-foreground" />;
     }
   };
 
-  const getModuleBadge = (moduleType: string) => {
-    const mod = (moduleType || '').toLowerCase();
-    switch (mod) {
-      case 'reading':
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300';
-      case 'listening':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300';
-      case 'writing':
-        return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
-      case 'speaking':
-        return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
-      default:
-        return 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300';
-    }
-  };
-
-  const getBandBadge = (band: number) => {
-    if (band >= 7.0) {
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
-    }
-    if (band >= 5.5) {
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
-    }
-    return 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300';
+  const getBandVariant = (band: number): BadgeProps['variant'] => {
+    if (band >= 7.0) return 'success';
+    if (band >= 5.5) return 'warning';
+    return 'destructive';
   };
 
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Welcome Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+            Performance Overview
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-foreground">
             Welcome back, {userName}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Complete your 15-minute daily CD-IELTS sprint, track your Bangla L1 blindspots, and benchmark your band score.
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground max-w-2xl">
+            Complete your 15-minute daily CD-IELTS sprint, monitor your Bangla L1 blindspots, and benchmark against university entry bands.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             href="/academy"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-white transition-colors"
+            className={buttonVariants({ variant: 'outline', size: 'lg' })}
           >
-            <GraduationCap className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <GraduationCap className="h-4 w-4 text-muted-foreground" />
             <span>Master Curriculum</span>
           </Link>
           <Link
             href="/tests"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-blue-500 transition-colors"
+            className={buttonVariants({ variant: 'default', size: 'lg' })}
           >
             <span>Take a Mock Test</span>
             <ArrowRight className="h-4 w-4" />
@@ -197,7 +195,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Row 0: Dynamic Predicted Band & Bangla Blindspot Dashboard */}
-      <section aria-label="Bangla Blindspot & Predicted Band">
+      <section aria-label="Bangla Blindspot and Predicted Band">
         <BanglaBlindspotDashboard recentBandAverage={recentBandAverage} />
       </section>
 
@@ -213,17 +211,17 @@ export default function DashboardPage() {
 
       {/* Row 3: Recent Test History */}
       <section aria-label="Recent Test History">
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200 p-4 sm:p-5 dark:border-slate-800">
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                <History className="h-5 w-5" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                <History className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="text-sm sm:text-base font-semibold tracking-tight text-foreground">
                   Recent Test History
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Your last 10 completed mock test attempts and AI evaluations
                 </p>
               </div>
@@ -231,29 +229,36 @@ export default function DashboardPage() {
 
             <Link
               href="/tests"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400 shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
-              All Tests →
+              <span>All Tests</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="p-0">
+          <div>
             {loading ? (
               <div className="flex h-40 items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : attempts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-10 text-center">
-                <History className="h-10 w-10 text-slate-400 dark:text-slate-600" />
-                <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+              <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
+                  <History className="h-5 w-5" />
+                </div>
+                <h3 className="mt-3 text-sm font-semibold text-foreground">
                   No tests taken yet
                 </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm">
+                <p className="mt-1 text-xs text-muted-foreground max-w-sm">
                   Take your first Reading, Listening, Writing, or Speaking mock test to view detailed performance metrics.
                 </p>
                 <Link
                   href="/tests"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                  className={buttonVariants({
+                    variant: 'default',
+                    size: 'sm',
+                    className: 'mt-4',
+                  })}
                 >
                   Start a Test
                 </Link>
@@ -261,7 +266,7 @@ export default function DashboardPage() {
             ) : (
               <>
                 {/* Mobile Stacked Cards */}
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/60 sm:hidden">
+                <div className="divide-y divide-border sm:hidden">
                   {attempts.map((att) => {
                     const formattedDate = new Date(att.completed_at).toLocaleDateString('en-US', {
                       month: 'short',
@@ -274,38 +279,33 @@ export default function DashboardPage() {
                       <div
                         key={att.id}
                         onClick={() => router.push(resultUrl)}
-                        className="p-4 space-y-2.5 active:bg-slate-50 dark:active:bg-slate-800/50 cursor-pointer"
+                        className="p-4 space-y-2.5 active:bg-muted cursor-pointer transition-colors"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="font-semibold text-sm text-slate-900 dark:text-white">
+                          <div className="font-medium text-sm text-foreground">
                             {att.test_title}
                           </div>
-                          <span
-                            className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${getBandBadge(
-                              att.band_score
-                            )}`}
+                          <Badge
+                            variant={getBandVariant(att.band_score)}
+                            className="font-mono tabular-nums shrink-0"
                           >
                             Band {att.band_score.toFixed(1)}
-                          </span>
+                          </Badge>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${getModuleBadge(
-                                att.module_type
-                              )}`}
-                            >
+                            <Badge variant="outline" className="capitalize">
                               {getModuleIcon(att.module_type)}
-                              {att.module_type}
-                            </span>
-                            <span>
+                              <span>{att.module_type}</span>
+                            </Badge>
+                            <span className="font-mono tabular-nums">
                               {att.raw_score !== null ? `${att.raw_score}/40` : 'AI Graded'}
                             </span>
                           </div>
                           <div className="flex items-center gap-1">
-                            <span>{formattedDate}</span>
-                            <ChevronRight className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                            <span className="font-mono text-[11px]">{formattedDate}</span>
+                            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                           </div>
                         </div>
                       </div>
@@ -317,16 +317,16 @@ export default function DashboardPage() {
                 <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-                        <th className="py-3.5 pl-5">Date</th>
-                        <th className="py-3.5">Test Title</th>
-                        <th className="py-3.5 text-center">Module</th>
-                        <th className="py-3.5 text-center">Band Score</th>
-                        <th className="py-3.5 text-center">Raw Score</th>
-                        <th className="py-3.5 pr-5 text-right">Action</th>
+                      <tr className="border-b border-border bg-surface text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                        <th className="py-3 pl-5 font-medium">Date</th>
+                        <th className="py-3 font-medium">Test Title</th>
+                        <th className="py-3 text-center font-medium">Module</th>
+                        <th className="py-3 text-center font-medium">Band Score</th>
+                        <th className="py-3 text-center font-medium">Raw Score</th>
+                        <th className="py-3 pr-5 text-right font-medium">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                    <tbody className="divide-y divide-border">
                       {attempts.map((att) => {
                         const formattedDate = new Date(att.completed_at).toLocaleDateString('en-US', {
                           month: 'short',
@@ -340,46 +340,41 @@ export default function DashboardPage() {
                           <tr
                             key={att.id}
                             onClick={() => router.push(resultUrl)}
-                            className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                            className="cursor-pointer hover:bg-surface transition-colors"
                           >
-                            <td className="py-4 pl-5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                            <td className="py-3.5 pl-5 whitespace-nowrap font-mono text-xs text-muted-foreground">
                               <div className="flex items-center gap-1.5">
-                                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                                <Calendar className="h-3.5 w-3.5 text-muted-foreground/70" />
                                 <span>{formattedDate}</span>
                               </div>
                             </td>
-                            <td className="py-4 font-semibold text-slate-900 dark:text-white">
+                            <td className="py-3.5 font-medium text-foreground">
                               {att.test_title}
                             </td>
-                            <td className="py-4 text-center">
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${getModuleBadge(
-                                  att.module_type
-                                )}`}
-                              >
+                            <td className="py-3.5 text-center">
+                              <Badge variant="outline" className="capitalize">
                                 {getModuleIcon(att.module_type)}
-                                {att.module_type}
-                              </span>
+                                <span>{att.module_type}</span>
+                              </Badge>
                             </td>
-                            <td className="py-4 text-center">
-                              <span
-                                className={`inline-block rounded-md px-2.5 py-0.5 text-xs font-bold ${getBandBadge(
-                                  att.band_score
-                                )}`}
+                            <td className="py-3.5 text-center">
+                              <Badge
+                                variant={getBandVariant(att.band_score)}
+                                className="font-mono tabular-nums"
                               >
                                 Band {att.band_score.toFixed(1)}
-                              </span>
+                              </Badge>
                             </td>
-                            <td className="py-4 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <td className="py-3.5 text-center font-mono tabular-nums text-xs text-muted-foreground">
                               {att.raw_score !== null ? `${att.raw_score} / 40` : 'AI Assessed'}
                             </td>
-                            <td className="py-4 pr-5 text-right">
+                            <td className="py-3.5 pr-5 text-right">
                               <Link
                                 href={resultUrl}
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline"
                               >
-                                Analysis <ChevronRight className="h-3.5 w-3.5" />
+                                Analysis <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                               </Link>
                             </td>
                           </tr>
@@ -391,7 +386,7 @@ export default function DashboardPage() {
               </>
             )}
           </div>
-        </div>
+        </Card>
       </section>
     </div>
   );

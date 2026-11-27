@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { Card } from '@/components/ui/card';
+import { Badge, BadgeProps } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import {
-  AlertTriangle,
   Lightbulb,
   ArrowRight,
   TrendingDown,
   Loader2,
-  CheckCircle,
   HelpCircle,
 } from 'lucide-react';
 
@@ -25,10 +26,14 @@ const CATEGORY_NAMES: Record<string, string> = {
 const CATEGORY_TIPS: Record<string, string> = {
   TFNG: 'Pay close attention to qualifiers like "all", "some", and "always". If the passage neither confirms nor contradicts the statement, select NOT GIVEN.',
   YNNG: "Focus on distinguishing the writer's personal arguments and perspective rather than merely searching for explicit factual data.",
-  MCQ_SINGLE: 'Eliminate distractor choices that lift identical words from the passage but distort the logical meaning.',
-  MATCHING_HEADINGS: 'Skim the introductory and concluding sentences of each paragraph to identify main ideas before reading the options.',
-  FILL_BLANKS: 'Check grammatical agreement and ensure you never exceed the instructed word and number limits.',
-  SUMMARY_COMPLETION: 'Predict the required part of speech for each blank and search the text for synonyms and paraphrases.',
+  MCQ_SINGLE:
+    'Eliminate distractor choices that lift identical words from the passage but distort the logical meaning.',
+  MATCHING_HEADINGS:
+    'Skim the introductory and concluding sentences of each paragraph to identify main ideas before reading the options.',
+  FILL_BLANKS:
+    'Check grammatical agreement and ensure you never exceed the instructed word and number limits.',
+  SUMMARY_COMPLETION:
+    'Predict the required part of speech for each blank and search the text for synonyms and paraphrases.',
 };
 
 interface WeaknessItem {
@@ -59,7 +64,7 @@ export default function WeaknessAnalytics() {
           return;
         }
 
-        // Fetch last 5 Reading/Listening attempts where weakness_breakdown_json IS NOT NULL
+        // Fetch last 5 Reading/Listening attempts where weakness_breakdown_json IS NULL-free
         const { data: attempts } = await supabase
           .from('test_attempts')
           .select('weakness_breakdown_json')
@@ -96,7 +101,7 @@ export default function WeaknessAnalytics() {
         });
 
         const list: WeaknessItem[] = Object.entries(categoryStats)
-          .filter(([_, stats]) => stats.total > 0)
+          .filter(([, stats]) => stats.total > 0)
           .map(([cat, stats]) => {
             const accuracy = Math.round((stats.correct / stats.total) * 100);
             return {
@@ -126,25 +131,25 @@ export default function WeaknessAnalytics() {
 
   if (loading) {
     return (
-      <div className="flex h-44 items-center justify-center rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-      </div>
+      <Card className="flex h-44 items-center justify-center p-6">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </Card>
     );
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <Card className="overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100 text-red-600 dark:bg-red-950/70 dark:text-red-400">
-            <TrendingDown className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-rose-600 dark:text-rose-400">
+            <TrendingDown className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="text-sm sm:text-base font-semibold tracking-tight text-foreground">
               Target Weakness Analytics
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted-foreground">
               Aggregated accuracy from your last 5 Reading &amp; Listening test attempts
             </p>
           </div>
@@ -152,29 +157,33 @@ export default function WeaknessAnalytics() {
 
         <Link
           href="/tests"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
         >
-          All Practice Tests <ArrowRight className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">All Practice Tests</span>
+          <span className="sm:hidden">Tests</span>
+          <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
       {/* Content */}
       <div className="p-5">
         {!hasAttempts || weaknesses.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 p-8 text-center dark:border-slate-800">
-            <HelpCircle className="h-10 w-10 text-slate-400 dark:text-slate-600" />
-            <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-8 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
+              <HelpCircle className="h-5 w-5" />
+            </div>
+            <h3 className="mt-3 text-sm font-semibold text-foreground">
               No diagnostic test data available yet
             </h3>
-            <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
-              Complete an official Reading or Listening mock test to see your top question-type
-              vulnerabilities and targeted recommendations.
+            <p className="mt-1 max-w-md text-xs text-muted-foreground">
+              Complete an official Reading or Listening mock test to see your top question-type vulnerabilities and targeted recommendations.
             </p>
             <Link
               href="/tests"
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              className={buttonVariants({ variant: 'default', size: 'sm', className: 'mt-4' })}
             >
-              Start Practice Test <ArrowRight className="h-4 w-4" />
+              <span>Start Practice Test</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         ) : (
@@ -184,46 +193,42 @@ export default function WeaknessAnalytics() {
                 item.accuracy >= 80
                   ? 'bg-emerald-500'
                   : item.accuracy >= 60
-                  ? 'bg-amber-500'
-                  : 'bg-red-500';
+                    ? 'bg-amber-500'
+                    : 'bg-rose-500';
 
-              const badgeColor =
-                item.accuracy >= 80
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : item.accuracy >= 60
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                  : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300';
+              const badgeVariant: BadgeProps['variant'] =
+                item.accuracy >= 80 ? 'success' : item.accuracy >= 60 ? 'warning' : 'destructive';
 
               return (
                 <div
                   key={item.category}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-800/40"
+                  className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4"
                 >
                   <div>
                     {/* Priority badge & Name */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-background font-mono text-[10px] font-medium text-muted-foreground">
                           #{idx + 1}
                         </span>
-                        <h4 className="font-semibold text-slate-900 text-sm dark:text-white">
+                        <h4 className="font-medium text-foreground text-sm leading-snug">
                           {item.name}
                         </h4>
                       </div>
-                      <span className={`rounded px-2 py-0.5 text-xs font-bold ${badgeColor}`}>
+                      <Badge variant={badgeVariant} className="font-mono tabular-nums shrink-0">
                         {item.accuracy}%
-                      </span>
+                      </Badge>
                     </div>
 
                     {/* Progress Bar & Counts */}
-                    <div className="mt-3">
-                      <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                    <div className="mt-3.5">
+                      <div className="flex justify-between font-mono tabular-nums text-[11px] text-muted-foreground mb-1.5">
                         <span>Accuracy</span>
                         <span>
                           {item.correct} / {item.total} correct
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
                           className={`h-full rounded-full ${barColor}`}
                           style={{ width: `${Math.min(item.accuracy, 100)}%` }}
@@ -232,10 +237,10 @@ export default function WeaknessAnalytics() {
                     </div>
 
                     {/* Tip */}
-                    <div className="mt-3 rounded-lg border border-amber-200/60 bg-amber-50/80 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/30">
+                    <div className="mt-3.5 rounded-lg border border-border bg-background p-3">
                       <div className="flex items-start gap-2">
-                        <Lightbulb className="h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-                        <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-500 mt-0.5" />
+                        <p className="text-xs text-muted-foreground leading-relaxed">
                           {item.tip}
                         </p>
                       </div>
@@ -243,12 +248,17 @@ export default function WeaknessAnalytics() {
                   </div>
 
                   {/* Action Button */}
-                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  <div className="mt-4 pt-3 border-t border-border">
                     <Link
                       href="/tests"
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm border border-slate-300 hover:bg-slate-50 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-blue-400 transition-colors"
+                      className={buttonVariants({
+                        variant: 'outline',
+                        size: 'sm',
+                        className: 'w-full',
+                      })}
                     >
-                      Practice Now <ArrowRight className="h-3.5 w-3.5" />
+                      <span>Practice Now</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
                 </div>
@@ -257,6 +267,6 @@ export default function WeaknessAnalytics() {
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

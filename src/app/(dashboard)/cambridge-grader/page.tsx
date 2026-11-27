@@ -3,10 +3,20 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { appToast } from '@/components/ui/toast';
 import {
   BookOpen,
   CheckCircle2,
-  AlertCircle,
   HelpCircle,
   Sparkles,
   Loader2,
@@ -26,6 +36,7 @@ export default function CambridgeGraderPage() {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
 
   const handleAnswerChange = (qNum: number, value: string) => {
     setAnswers((prev) => ({
@@ -34,16 +45,16 @@ export default function CambridgeGraderPage() {
     }));
   };
 
-  const handleClearAll = () => {
-    if (confirm('Clear all entered answers?')) {
-      setAnswers({});
-    }
+  const handleConfirmClearAll = () => {
+    setAnswers({});
+    setConfirmClearOpen(false);
+    appToast.info('Answer sheet cleared', 'All 40 response fields have been reset.');
   };
 
   const handleGradeAndAnalyze = async () => {
-    const answeredCount = Object.values(answers).filter((a) => a && a.trim() !== '').length;
-    if (answeredCount === 0) {
-      alert('Please fill in at least one answer before grading.');
+    const filledCount = Object.values(answers).filter((a) => a && a.trim() !== '').length;
+    if (filledCount === 0) {
+      appToast.warning('No answers entered', 'Please fill in at least one answer before grading.');
       return;
     }
 
@@ -67,12 +78,11 @@ export default function CambridgeGraderPage() {
 
       if (!existingTest?.id) {
         throw new Error(
-          `The official answer key for Cambridge ${book} Test ${testNum} (${moduleType}) has not been uploaded to the database yet. Try Cambridge 18 Test 1 (Reading) or ask an administrator to upload this answer key in the Admin Portal.`
+          `The official answer key for Cambridge ${book} Test ${testNum} (${moduleType}) has not been uploaded to the database yet. Try Cambridge 18 Test 1 (Reading) or ask an administrator to upload this key.`
         );
       }
 
       const targetTestId = existingTest.id;
-
       setStatusMessage('Grading answers and generating weakness analytics...');
 
       const response = await fetch('/api/grade-objective', {
@@ -90,204 +100,250 @@ export default function CambridgeGraderPage() {
         throw new Error(result.error || 'Failed to grade Cambridge test.');
       }
 
+      appToast.success('Test graded successfully', 'Opening your Test Report Form...');
       router.push(`/exam/${targetTestId}/results/${result.attemptId}`);
-    } catch (err: any) {
-      alert(`Grading Error: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to grade Cambridge test.';
+      appToast.error('Grading Error', message);
       setIsSubmitting(false);
       setStatusMessage(null);
     }
   };
 
   const answeredCount = Object.values(answers).filter((a) => a && a.trim() !== '').length;
+  const progressPct = Math.round((answeredCount / 40) * 100);
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-12">
+    <div className="mx-auto max-w-6xl space-y-8 pb-12">
       {/* Header */}
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
-          <BookOpen className="w-3.5 h-3.5" />
-          Cambridge IELTS Companion Grader
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 dark:text-white">
+      <div className="space-y-2 border-b border-border pb-6">
+        <Badge variant="secondary" className="gap-1.5 font-mono uppercase tracking-wider text-[11px]">
+          <BookOpen className="h-3 w-3" />
+          Cambridge Companion Grader
+        </Badge>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
           Grade Practice from Physical Cambridge Books
         </h1>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-3xl">
-          Completed a paper test in your Cambridge book? Enter your 40 answers here to get instant IELTS band scores, detailed question diagnostics, and weakness radar analytics.
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Completed a paper test in Cambridge IELTS 15–19? Key in your 40 answers below for instant band conversion, item-by-item review, and question-type weakness analytics.
         </p>
       </div>
 
-      {/* Legal & Notice Banner */}
-      <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 flex items-start gap-3">
-        <HelpCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
-          <span className="font-bold">Legal Disclaimer:</span> You need the physical Cambridge IELTS book (15–19). We do not host or pirate Cambridge copyrighted reading passages or audio tracks. We solely accept and grade your objective answers against official keys.
-        </div>
-      </div>
+      {/* Legal Disclaimer Notice */}
+      <Card className="border-amber-500/30 bg-amber-500/5">
+        <CardContent className="flex items-start gap-3 p-4">
+          <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">Companion Notice:</span> You need your own physical Cambridge IELTS book (15–19). We never host pirated copyrighted reading passages or audio files—this tool solely grades your objective answer sheet against official keys.
+          </p>
+        </CardContent>
+      </Card>
 
-      {/* Selectors Bar */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300 mb-2">
-              Cambridge Book
-            </label>
-            <select
-              value={book}
-              onChange={(e) => setBook(Number(e.target.value))}
-              className="w-full p-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              {CAMBRIDGE_BOOKS.map((b) => (
-                <option key={b} value={b}>
-                  Cambridge IELTS {b}
-                </option>
-              ))}
-            </select>
+      {/* Selectors Card */}
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base">Select Cambridge Paper</CardTitle>
+          <CardDescription>
+            Choose the book volume, test number, and module matching your answer sheet.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Cambridge Book
+              </label>
+              <Select
+                value={String(book)}
+                onValueChange={(value) => {
+                  if (value) setBook(Number(value));
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  Cambridge IELTS {book}
+                </SelectTrigger>
+                <SelectContent>
+                  {CAMBRIDGE_BOOKS.map((b) => (
+                    <SelectItem key={b} value={String(b)}>
+                      Cambridge IELTS {b}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Test Number
+              </label>
+              <Select
+                value={String(testNum)}
+                onValueChange={(value) => {
+                  if (value) setTestNum(Number(value));
+                }}
+              >
+                <SelectTrigger className="w-full">Test {testNum}</SelectTrigger>
+                <SelectContent>
+                  {CAMBRIDGE_TESTS.map((t) => (
+                    <SelectItem key={t} value={String(t)}>
+                      Test {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Module
+              </label>
+              <Select
+                value={moduleType}
+                onValueChange={(value) => {
+                  if (value) setModuleType(value as 'Reading' | 'Listening');
+                }}
+              >
+                <SelectTrigger className="w-full">{moduleType}</SelectTrigger>
+                <SelectContent>
+                  {MODULES.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300 mb-2">
-              Test Number
-            </label>
-            <select
-              value={testNum}
-              onChange={(e) => setTestNum(Number(e.target.value))}
-              className="w-full p-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              {CAMBRIDGE_TESTS.map((t) => (
-                <option key={t} value={t}>
-                  Test {t}
-                </option>
-              ))}
-            </select>
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+              <span>
+                Selected:{' '}
+                <span className="font-medium text-foreground">
+                  Cambridge {book} · Test {testNum} ({moduleType})
+                </span>
+              </span>
+              <Badge variant="outline" className="font-mono tabular-nums">
+                {answeredCount}/40 ({progressPct}%)
+              </Badge>
+            </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 dark:text-neutral-300 mb-2">
-              Module
-            </label>
-            <select
-              value={moduleType}
-              onChange={(e) => setModuleType(e.target.value as 'Reading' | 'Listening')}
-              className="w-full p-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              {MODULES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+            {answeredCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="gap-1.5 text-destructive hover:text-destructive"
+                onClick={() => setConfirmClearOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear All</span>
+              </Button>
+            )}
           </div>
-        </div>
-
-        {/* Selected Summary Pill */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-neutral-200 dark:border-neutral-800 text-xs">
-          <div className="text-neutral-600 dark:text-neutral-400">
-            Selected:{' '}
-            <span className="font-bold text-neutral-900 dark:text-white">
-              Cambridge {book} — Test {testNum} ({moduleType})
-            </span>
-            <span className="ml-3 text-neutral-500">
-              ({answeredCount}/40 answers entered)
-            </span>
-          </div>
-
-          {answeredCount > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="flex items-center gap-1 text-rose-500 hover:text-rose-600 font-medium"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Clear All Answers
-            </button>
-          )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* 4x10 Question Inputs Grid */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-blue-500" />
-            Enter Answers (Questions 1 to 40)
-          </h2>
-          <span className="text-xs text-neutral-500">Use Tab to advance to next field</span>
-        </div>
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Answer Sheet (Questions 1–40)</span>
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Use <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">Tab</kbd> to advance rapidly between answer inputs.
+            </CardDescription>
+          </div>
+          <span className="font-mono tabular-nums text-xs text-muted-foreground">
+            {answeredCount} of 40 entered
+          </span>
+        </CardHeader>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }, (_, colIdx) => {
-            const startQ = colIdx * 10 + 1;
-            const endQ = (colIdx + 1) * 10;
+        <CardContent className="p-5 sm:p-6 space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, colIdx) => {
+              const startQ = colIdx * 10 + 1;
+              const endQ = (colIdx + 1) * 10;
 
-            return (
-              <div
-                key={colIdx}
-                className="space-y-3 p-4 rounded-xl border border-neutral-100 dark:border-neutral-800/80 bg-neutral-50/50 dark:bg-neutral-950/40"
-              >
-                <div className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 pb-1 border-b border-neutral-200 dark:border-neutral-800">
-                  Questions {startQ} – {endQ}
+              return (
+                <div
+                  key={colIdx}
+                  className="space-y-3 rounded-lg border border-border bg-surface p-3.5"
+                >
+                  <div className="border-b border-border pb-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Questions {startQ} – {endQ}
+                  </div>
+
+                  <div className="space-y-2">
+                    {Array.from({ length: 10 }, (_, rowIdx) => {
+                      const qNum = startQ + rowIdx;
+                      const val = answers[qNum] || '';
+                      const hasValue = val.trim().length > 0;
+
+                      return (
+                        <div key={qNum} className="flex items-center gap-2">
+                          <span className="w-7 shrink-0 text-right font-mono tabular-nums text-xs text-muted-foreground">
+                            {String(qNum).padStart(2, '0')}
+                          </span>
+                          <input
+                            type="text"
+                            tabIndex={qNum}
+                            value={val}
+                            onChange={(e) => handleAnswerChange(qNum, e.target.value)}
+                            placeholder="Answer"
+                            className={`h-8 flex-1 rounded-md border px-2.5 text-xs text-foreground bg-background placeholder:text-muted-foreground/60 transition-colors focus:outline-none focus:ring-1 focus:ring-ring ${
+                              hasValue ? 'border-foreground/30 font-medium' : 'border-input'
+                            }`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-
-                <div className="space-y-2">
-                  {Array.from({ length: 10 }, (_, rowIdx) => {
-                    const qNum = startQ + rowIdx;
-                    const val = answers[qNum] || '';
-
-                    return (
-                      <div key={qNum} className="flex items-center gap-2">
-                        <span className="w-7 text-right text-xs font-bold text-neutral-500 dark:text-neutral-400 shrink-0">
-                          {qNum}.
-                        </span>
-                        <input
-                          type="text"
-                          tabIndex={qNum}
-                          value={val}
-                          onChange={(e) => handleAnswerChange(qNum, e.target.value)}
-                          placeholder="Answer"
-                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Action Button */}
-        <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-xs text-neutral-500">
-            {statusMessage ? (
-              <span className="flex items-center gap-2 text-blue-500">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                {statusMessage}
-              </span>
-            ) : (
-              <span>Review your spelling and word limit before scoring.</span>
-            )}
+              );
+            })}
           </div>
 
-          <button
-            type="button"
-            disabled={isSubmitting || answeredCount === 0}
-            onClick={handleGradeAndAnalyze}
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 shadow transition-colors"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Grading Answers...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                Grade & Analyze Performance
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+          <div className="flex flex-col items-center justify-between gap-4 border-t border-border pt-4 sm:flex-row">
+            <div className="text-xs text-muted-foreground">
+              {statusMessage ? (
+                <span className="flex items-center gap-2 font-medium text-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{statusMessage}</span>
+                </span>
+              ) : (
+                <span>Verify spelling, plurals, and strict word limits before scoring.</span>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              size="lg"
+              loading={isSubmitting}
+              disabled={isSubmitting || answeredCount === 0}
+              onClick={handleGradeAndAnalyze}
+              className="w-full sm:w-auto gap-2"
+            >
+              {!isSubmitting && <Sparkles className="h-4 w-4" />}
+              <span>{isSubmitting ? 'Grading Answers...' : 'Grade & Analyze Performance'}</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Clear All Confirmation Modal */}
+      <ConfirmDialog
+        open={confirmClearOpen}
+        onOpenChange={setConfirmClearOpen}
+        title="Clear All Entered Answers?"
+        description={`This will erase all ${answeredCount} entered response${answeredCount === 1 ? '' : 's'} for Cambridge ${book} Test ${testNum}. You cannot undo this action.`}
+        confirmLabel="Clear Answers"
+        cancelLabel="Keep Answers"
+        variant="destructive"
+        onConfirm={handleConfirmClearAll}
+      />
     </div>
   );
 }
