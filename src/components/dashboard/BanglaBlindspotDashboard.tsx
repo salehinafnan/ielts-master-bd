@@ -30,6 +30,7 @@ export default function BanglaBlindspotDashboard({
   const xp = useAcademyStore((state) => state.xp);
   const streakDays = useAcademyStore((state) => state.streakDays);
   const bestWpm = useAcademyStore((state) => state.bestWpm);
+  const bestWpmAccuracy = useAcademyStore((state) => state.bestWpmAccuracy);
   const recordDailyActivity = useAcademyStore((state) => state.recordDailyActivity);
 
   useEffect(() => {
@@ -142,18 +143,22 @@ export default function BanglaBlindspotDashboard({
               </span>
               <span
                 className={
-                  bestWpm >= 35
+                  bestWpm >= 35 && (bestWpmAccuracy === 0 || bestWpmAccuracy >= 95)
                     ? 'font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold'
                     : 'font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold'
                 }
               >
-                {bestWpm > 0 ? `${bestWpm} WPM` : 'Unverified'}
+                {bestWpm > 0
+                  ? `${bestWpm} WPM${bestWpmAccuracy > 0 ? ` · ${bestWpmAccuracy}%` : ''}`
+                  : 'Unverified'}
               </span>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              {bestWpm >= 35
-                ? 'Meets the 35+ WPM benchmark for 300-word Task 2 essays.'
-                : 'Target 35+ WPM in Lesson CD-1 to avoid running out of time on Task 2.'}
+              {bestWpm >= 35 && (bestWpmAccuracy === 0 || bestWpmAccuracy >= 95)
+                ? 'Meets the 35+ Net WPM & 95%+ accuracy benchmark for 300-word Task 2 essays.'
+                : bestWpm >= 35 && bestWpmAccuracy > 0 && bestWpmAccuracy < 95
+                  ? `Speed is ${bestWpm} WPM, but accuracy (${bestWpmAccuracy}%) must reach 95%+ in Lesson CD-1.`
+                  : 'Target 35+ Net WPM at 95–100% accuracy in Lesson CD-1 to avoid typos and time trouble on Task 2.'}
             </p>
           </div>
 

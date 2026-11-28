@@ -26,6 +26,7 @@ export default function AcademyCatalogPage() {
   const xp = useAcademyStore((state) => state.xp);
   const streakDays = useAcademyStore((state) => state.streakDays);
   const bestWpm = useAcademyStore((state) => state.bestWpm);
+  const bestWpmAccuracy = useAcademyStore((state) => state.bestWpmAccuracy);
   const recordDailyActivity = useAcademyStore((state) => state.recordDailyActivity);
 
   useEffect(() => {
@@ -63,7 +64,12 @@ export default function AcademyCatalogPage() {
 
           <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-muted-foreground">
             <Keyboard className="h-3.5 w-3.5" />
-            <span>WPM: {bestWpm > 0 ? `${bestWpm} / 35` : 'Not tested'}</span>
+            <span>
+              WPM:{' '}
+              {bestWpm > 0
+                ? `${bestWpm} / 35${bestWpmAccuracy > 0 ? ` (${bestWpmAccuracy}%)` : ''}`
+                : 'Not tested'}
+            </span>
           </div>
         </div>
       </div>

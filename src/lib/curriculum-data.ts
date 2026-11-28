@@ -318,7 +318,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       type: 'cd1-copy-paste',
       title: 'Interactive CD-IELTS Copy-Paste & Typing WPM Lab',
       instructions:
-        'Practice copying exact academic terms from the left passage into the right-hand blanks, then test your QWERTY typing speed against the 35 WPM CD-IELTS benchmark.',
+        'Practice copying exact academic terms from the left passage into the right-hand blanks, then measure your physical QWERTY Net WPM and full accuracy (35+ Net WPM at 95–100% accuracy, scored with Monkeytype / Keybr rules).',
     },
     banglaPitfall: {
       alertTitle: 'Typing Speed & QWERTY Muscle Memory Deficit',

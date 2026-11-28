@@ -11,9 +11,10 @@ export interface AcademyState {
   streakDays: number;
   lastActiveDate: string | null;
   bestWpm: number;
+  bestWpmAccuracy: number;
   markStepReached: (lessonId: string, stepIndex: number) => void;
   completeLesson: (lessonId: string, scorePercent: number, xpReward: number) => void;
-  updateWpm: (wpm: number) => void;
+  updateWpm: (wpm: number, accuracy?: number) => void;
   recordDailyActivity: () => void;
 }
 
@@ -42,6 +43,7 @@ export const useAcademyStore = create<AcademyState>()(
       streakDays: 1,
       lastActiveDate: null,
       bestWpm: 0,
+      bestWpmAccuracy: 0,
       recordDailyActivity: () =>
         set((state) => {
           const today = getTodayIsoDate();
@@ -97,10 +99,29 @@ export const useAcademyStore = create<AcademyState>()(
             lastActiveDate: today,
           };
         }),
-      updateWpm: (wpm) =>
-        set((state) => ({
-          bestWpm: Math.max(state.bestWpm, Math.round(wpm)),
-        })),
+      updateWpm: (wpm, accuracy) =>
+        set((state) => {
+          const roundedWpm = Math.max(0, Math.round(wpm));
+          const roundedAcc =
+            accuracy !== undefined
+              ? Math.max(0, Math.min(100, Math.round(accuracy)))
+              : state.bestWpmAccuracy;
+
+          // Replace legacy pre-accuracy scores once a calibrated Monkeytype run is recorded.
+          const isLegacyScore = state.bestWpm > 0 && state.bestWpmAccuracy === 0 && accuracy !== undefined;
+          const isBetterScore =
+            roundedWpm > state.bestWpm ||
+            (roundedWpm === state.bestWpm && roundedAcc > state.bestWpmAccuracy);
+
+          if (!isLegacyScore && !isBetterScore) {
+            return state;
+          }
+
+          return {
+            bestWpm: roundedWpm,
+            bestWpmAccuracy: roundedAcc,
+          };
+        }),
     }),
     {
       name: 'ielts-academy-progress',

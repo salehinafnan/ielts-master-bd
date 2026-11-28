@@ -1,11 +1,22 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   InteractiveLabType,
   BANNED_CLICHES_DICTIONARY,
   TOP_10_LETHAL_SPELLINGS,
 } from '@/lib/curriculum-data';
+import {
+  SAMPLE_WPM_SENTENCE,
+  TYPING_TARGET_WPM,
+  TYPING_TARGET_ACCURACY,
+  MIN_VALID_PB_ACCURACY,
+  KeystrokeTallies,
+  sanitizeTypingInput,
+  extractTypedKeystrokeDelta,
+  isTypingBenchmarkComplete,
+  computeTypingMetrics,
+} from '@/lib/typing-metrics';
 import { useAcademyStore } from '@/store/useAcademyStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,14 +34,14 @@ import {
   Mic,
   Square,
   RotateCcw,
+  Target,
 } from 'lucide-react';
 
 interface InteractiveLabsProps {
   labType: InteractiveLabType;
 }
 
-const SAMPLE_WPM_SENTENCE =
-  'In conclusion, I firmly support the inclusion of mandatory community work in high school curricula because it broadens social perspectives and equips young people with practical competencies.';
+const TARGET_WPM_WORDS = SAMPLE_WPM_SENTENCE.split(' ');
 
 export function InteractiveLabs({ labType }: InteractiveLabsProps) {
   switch (labType) {
@@ -57,41 +68,168 @@ export function InteractiveLabs({ labType }: InteractiveLabsProps) {
 function Cd1CopyPasteAndWpmLab() {
   const updateWpm = useAcademyStore((state) => state.updateWpm);
   const bestWpm = useAcademyStore((state) => state.bestWpm);
+  const bestWpmAccuracy = useAcademyStore((state) => state.bestWpmAccuracy);
 
   const [blank1, setBlank1] = useState('');
   const [blank2, setBlank2] = useState('');
 
-  // WPM tester state
+  // Monkeytype/Keybr-style WPM & accuracy benchmark state
+  const typingInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [typedText, setTypedText] = useState('');
   const [startTime, setStartTime] = useState<number | null>(null);
-  const [liveWpm, setLiveWpm] = useState<number>(0);
+  const [endTime, setEndTime] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState<number>(0);
+  const [keystrokes, setKeystrokes] = useState<KeystrokeTallies>({ correct: 0, incorrect: 0 });
+  const [hasRecordedCurrentRun, setHasRecordedCurrentRun] = useState(false);
 
-  const handleTypingChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    const now = Date.now();
-    let start = startTime;
-    if (!start && val.length === 1) {
-      start = now;
-      setStartTime(now);
-    }
-    setTypedText(val);
+  const isRunning = startTime !== null && endTime === null;
 
-    if (start && val.trim().length > 5) {
-      const elapsedMinutes = Math.max((now - start) / 60000, 0.05);
-      const words = val.trim().split(/\s+/).length;
-      const calculated = Math.round(words / elapsedMinutes);
-      setLiveWpm(calculated);
-      if (val.trim().length >= 60) {
-        updateWpm(calculated);
+  // Keep elapsed time & live WPM updating cleanly while the timer is active
+  useEffect(() => {
+    if (!isRunning) return;
+    const intervalId = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 250);
+    return () => window.clearInterval(intervalId);
+  }, [isRunning]);
+
+  const elapsedMs = useMemo(() => {
+    if (startTime === null) return 0;
+    const activeEnd = endTime ?? nowTick;
+    return Math.max(0, activeEnd - startTime);
+  }, [startTime, endTime, nowTick]);
+
+  const metrics = useMemo(
+    () =>
+      computeTypingMetrics({
+        targetText: SAMPLE_WPM_SENTENCE,
+        typedText,
+        elapsedMs,
+        keystrokes,
+        isComplete: endTime !== null,
+      }),
+    [typedText, elapsedMs, keystrokes, endTime]
+  );
+
+  const resetRunState = () => {
+    setTypedText('');
+    setStartTime(null);
+    setEndTime(null);
+    setNowTick(0);
+    setKeystrokes({ correct: 0, incorrect: 0 });
+    setHasRecordedCurrentRun(false);
+  };
+
+  const handleResetWpm = () => {
+    resetRunState();
+    typingInputRef.current?.focus();
+  };
+
+  const finalizeRun = (
+    finalText: string,
+    finalKeystrokes: KeystrokeTallies,
+    runStart: number,
+    now: number
+  ) => {
+    const safeEnd = Math.max(now, runStart + 250);
+    setEndTime(safeEnd);
+    setNowTick(safeEnd);
+    const finalMetrics = computeTypingMetrics({
+      targetText: SAMPLE_WPM_SENTENCE,
+      typedText: finalText,
+      elapsedMs: safeEnd - runStart,
+      keystrokes: finalKeystrokes,
+      isComplete: true,
+    });
+
+    if (!hasRecordedCurrentRun) {
+      setHasRecordedCurrentRun(true);
+      if (finalMetrics.accuracy >= MIN_VALID_PB_ACCURACY) {
+        updateWpm(finalMetrics.netWpm, finalMetrics.accuracy);
       }
     }
   };
 
-  const handleResetWpm = () => {
-    setTypedText('');
-    setStartTime(null);
-    setLiveWpm(0);
+  const handleTypingChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (endTime !== null) return;
+
+    const sanitized = sanitizeTypingInput(e.target.value, TARGET_WPM_WORDS.length);
+    const now = Date.now();
+
+    if (sanitized === '') {
+      resetRunState();
+      return;
+    }
+
+    const { deltaCorrect, deltaIncorrect, isBulkPaste } = extractTypedKeystrokeDelta(
+      typedText,
+      sanitized,
+      TARGET_WPM_WORDS
+    );
+
+    if (isBulkPaste) {
+      appToast.warning(
+        'Copy-Paste Disabled Here',
+        'Type manually on your keyboard to measure authentic WPM and accuracy.'
+      );
+      return;
+    }
+
+    const nextKeystrokes: KeystrokeTallies = {
+      correct: keystrokes.correct + deltaCorrect,
+      incorrect: keystrokes.incorrect + deltaIncorrect,
+    };
+
+    const runStart = startTime ?? now;
+    if (startTime === null) {
+      setStartTime(runStart);
+    }
+    setNowTick(now);
+    setTypedText(sanitized);
+    setKeystrokes(nextKeystrokes);
+
+    if (isTypingBenchmarkComplete(SAMPLE_WPM_SENTENCE, sanitized)) {
+      finalizeRun(sanitized, nextKeystrokes, runStart, now);
+    }
   };
+
+  const handleTypingKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (endTime !== null) {
+        handleResetWpm();
+        return;
+      }
+      // Allow finishing the final word via Enter if user already typed onto the last word
+      const currentWords = typedText.split(' ');
+      if (
+        typedText.length > 0 &&
+        currentWords.length === TARGET_WPM_WORDS.length &&
+        currentWords[TARGET_WPM_WORDS.length - 1].length > 0
+      ) {
+        const now = Date.now();
+        finalizeRun(typedText, keystrokes, startTime ?? now, now);
+      }
+    }
+  };
+
+  const handleRejectPasteOrDrop = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    appToast.warning(
+      'Manual Typing Required',
+      'Copy-paste is blocked in the WPM benchmark — use Part A above for Ctrl+C/Ctrl+V drills.'
+    );
+  };
+
+  const hasStarted = startTime !== null && typedText.length > 0;
+  const currentLastWordIndex = typedText === '' ? -1 : typedText.split(' ').length - 1;
+  const lastWordHasPendingError =
+    !metrics.isComplete &&
+    currentLastWordIndex === TARGET_WPM_WORDS.length - 1 &&
+    (typedText.split(' ')[TARGET_WPM_WORDS.length - 1]?.length ?? 0) >=
+      TARGET_WPM_WORDS[TARGET_WPM_WORDS.length - 1].length &&
+    typedText.split(' ')[TARGET_WPM_WORDS.length - 1] !==
+      TARGET_WPM_WORDS[TARGET_WPM_WORDS.length - 1];
 
   const b1Correct = blank1.trim().toLowerCase() === 'photosynthesis';
   const b2Correct = blank2.trim().toLowerCase() === 'infrastructure';
@@ -178,45 +316,249 @@ function Cd1CopyPasteAndWpmLab() {
         </div>
       </div>
 
-      {/* Part B: Physical Keyboard WPM Benchmark */}
+      {/* Part B: Physical Keyboard Monkeytype/Keybr WPM & Accuracy Benchmark */}
       <div className="rounded-xl border border-border p-4 sm:p-5 bg-surface space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Keyboard className="w-4 h-4 text-muted-foreground" />
             <h4 className="text-sm font-semibold text-foreground">
-              Part B: CD-IELTS 35 WPM Typing Speed Benchmark
+              Part B: CD-IELTS {TYPING_TARGET_WPM} WPM Typing Speed &amp; Accuracy Benchmark
             </h4>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge
-              variant={liveWpm >= 35 ? 'success' : 'warning'}
+              variant={
+                !hasStarted || !metrics.hasStabilizedWpm
+                  ? 'outline'
+                  : metrics.netWpm >= TYPING_TARGET_WPM && metrics.accuracy >= TYPING_TARGET_ACCURACY
+                    ? 'success'
+                    : 'warning'
+              }
               className="font-mono tabular-nums"
             >
-              Live Speed: {liveWpm} WPM
+              {metrics.isComplete ? 'Net WPM' : 'Live Net WPM'}:{' '}
+              {hasStarted && metrics.hasStabilizedWpm ? metrics.netWpm : '—'}
+            </Badge>
+            <Badge
+              variant={
+                !hasStarted
+                  ? 'outline'
+                  : metrics.accuracy >= TYPING_TARGET_ACCURACY
+                    ? 'success'
+                    : metrics.accuracy >= MIN_VALID_PB_ACCURACY
+                      ? 'warning'
+                      : 'destructive'
+              }
+              className="font-mono tabular-nums"
+            >
+              Accuracy: {hasStarted ? `${metrics.accuracy}%` : '—'}
             </Badge>
             {bestWpm > 0 && (
               <span className="font-mono tabular-nums text-xs text-muted-foreground">
-                Best: {bestWpm} WPM
+                Best: {bestWpm} WPM{bestWpmAccuracy > 0 ? ` (${bestWpmAccuracy}%)` : ''}
               </span>
             )}
           </div>
         </div>
 
-        <div className="p-3.5 rounded-lg bg-background border border-border text-xs text-foreground font-mono leading-relaxed select-none">
-          {SAMPLE_WPM_SENTENCE}
+        {/* Full-accuracy emphasis notice */}
+        <div className="rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs text-muted-foreground flex items-start gap-2.5 leading-relaxed">
+          <Target className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold text-foreground">
+              Full accuracy matters just as much as speed:
+            </span>{' '}
+            Calculated using Monkeytype &amp; Keybr standards (5 chars = 1 word). Any completed word with an unfixed typo scores{' '}
+            <strong className="text-foreground">0 WPM</strong>, and backspaced mistakes still lower your Accuracy %. CD-IELTS has{' '}
+            <strong className="text-foreground">no spell-check</strong> — aim for{' '}
+            <strong className="text-foreground">{TYPING_TARGET_WPM}+ Net WPM at {TYPING_TARGET_ACCURACY}–100% accuracy</strong>.
+          </div>
+        </div>
+
+        {/* Interactive Monkeytype-style word/character display */}
+        <div
+          onClick={() => typingInputRef.current?.focus()}
+          className="p-4 rounded-lg bg-background border border-border font-mono text-xs sm:text-sm leading-relaxed select-none cursor-text flex flex-wrap gap-x-[0.42em] gap-y-1.5"
+        >
+          {metrics.words.map((word) => {
+            const wordHasError = word.isCompleted && !word.isExactMatch;
+            return (
+              <span
+                key={word.index}
+                className={cn(
+                  'inline-flex items-baseline',
+                  wordHasError && 'underline decoration-rose-500 decoration-2 underline-offset-4'
+                )}
+              >
+                {word.target.split('').map((expectedChar, charIdx) => {
+                  const hasTypedChar = charIdx < word.typed.length;
+                  const typedChar = word.typed[charIdx];
+                  const isCorrect = hasTypedChar && typedChar === expectedChar;
+                  const isCaretHere =
+                    word.isActive &&
+                    ((word.typed.length === charIdx && word.extraChars.length === 0) ||
+                      (typedText === '' && word.index === 0 && charIdx === 0));
+
+                  return (
+                    <span
+                      key={charIdx}
+                      className={cn(
+                        'relative',
+                        !hasTypedChar && 'text-muted-foreground/75',
+                        hasTypedChar && isCorrect && 'text-emerald-600 dark:text-emerald-400',
+                        hasTypedChar &&
+                          !isCorrect &&
+                          'text-rose-600 dark:text-rose-400 bg-rose-500/15 rounded-[2px]',
+                        isCaretHere &&
+                          'before:content-[""] before:absolute before:left-0 before:top-[2px] before:bottom-[2px] before:w-[2px] before:bg-foreground'
+                      )}
+                    >
+                      {expectedChar}
+                    </span>
+                  );
+                })}
+                {word.extraChars && (
+                  <span className="text-rose-600 dark:text-rose-400 bg-rose-500/20 rounded-[2px] px-[1px]">
+                    {word.extraChars}
+                  </span>
+                )}
+                {word.isActive && word.typed.length >= word.target.length && (
+                  <span className="inline-block w-[2px] h-[1em] bg-foreground align-middle ml-[1px]" />
+                )}
+              </span>
+            );
+          })}
         </div>
 
         <textarea
+          ref={typingInputRef}
           rows={3}
           value={typedText}
+          readOnly={endTime !== null}
           onChange={handleTypingChange}
-          placeholder="Start typing the sentence above on your keyboard to measure your real CD-IELTS WPM..."
-          className="w-full rounded-lg border border-border bg-background p-3 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+          onKeyDown={handleTypingKeyDown}
+          onPaste={handleRejectPasteOrDrop}
+          onDrop={handleRejectPasteOrDrop}
+          spellCheck={false}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          aria-label="CD-IELTS typing speed benchmark input"
+          placeholder="Start typing the sentence above on your keyboard — both speed and clean spelling count..."
+          className="w-full rounded-lg border border-border bg-background p-3 text-xs sm:text-sm font-mono text-foreground placeholder:font-sans placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
         />
 
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        {lastWordHasPendingError && (
+          <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            Last word has a spelling mismatch — press Backspace to fix it cleanly, or press Space / Enter to end the test.
+          </p>
+        )}
+
+        {/* Live & Final Monkeytype Breakdown Strip */}
+        {(hasStarted || metrics.isComplete) && (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="rounded-lg border border-border bg-background px-3 py-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Net WPM
+              </div>
+              <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
+                {metrics.hasStabilizedWpm ? metrics.netWpm : '—'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-background px-3 py-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Raw WPM
+              </div>
+              <div className="font-mono text-sm font-semibold tabular-nums text-muted-foreground mt-0.5">
+                {metrics.hasStabilizedWpm ? metrics.rawWpm : '—'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-background px-3 py-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Accuracy
+              </div>
+              <div
+                className={cn(
+                  'font-mono text-sm font-semibold tabular-nums mt-0.5',
+                  metrics.accuracy >= TYPING_TARGET_ACCURACY
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : metrics.accuracy >= MIN_VALID_PB_ACCURACY
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                )}
+              >
+                {metrics.accuracy}%
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-background px-3 py-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Wrong Words
+              </div>
+              <div
+                className={cn(
+                  'font-mono text-sm font-semibold tabular-nums mt-0.5',
+                  metrics.incorrectWords === 0
+                    ? 'text-foreground'
+                    : 'text-rose-600 dark:text-rose-400'
+                )}
+              >
+                {metrics.incorrectWords} / {metrics.totalTargetWords}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-background px-3 py-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Time
+              </div>
+              <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
+                {(elapsedMs / 1000).toFixed(1)}s
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Completion Evaluation Callout */}
+        {metrics.isComplete && (
+          <div
+            className={cn(
+              'rounded-lg border px-4 py-3 text-xs space-y-1',
+              metrics.meetsBenchmark
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+              <span className="flex items-center gap-1.5">
+                {metrics.meetsBenchmark ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                )}
+                {metrics.meetsBenchmark
+                  ? `Benchmark Passed: ${metrics.netWpm} Net WPM at ${metrics.accuracy}% Accuracy`
+                  : metrics.netWpm >= TYPING_TARGET_WPM && metrics.accuracy < TYPING_TARGET_ACCURACY
+                    ? `Fast (${metrics.netWpm} Net WPM), but Accuracy Is ${metrics.accuracy}% — Aim for ${TYPING_TARGET_ACCURACY}%+`
+                    : metrics.accuracy >= TYPING_TARGET_ACCURACY
+                      ? `Clean ${metrics.accuracy}% Accuracy — Build Net WPM from ${metrics.netWpm} to ${TYPING_TARGET_WPM}+`
+                      : `Completed: ${metrics.netWpm} Net WPM at ${metrics.accuracy}% Accuracy (Target: ${TYPING_TARGET_WPM}+ WPM & ${TYPING_TARGET_ACCURACY}%+)`}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums opacity-90">
+                Chars: {metrics.correctKeystrokes} ok / {metrics.incorrectKeystrokes} err / {metrics.missedChars} missed
+              </span>
+            </div>
+            <p className="opacity-90 leading-relaxed">
+              {metrics.meetsBenchmark
+                ? 'Your physical keyboard speed and spelling precision are ready for a 300-word CD-IELTS Task 2 essay with ~8.5 minutes of typing time.'
+                : metrics.accuracy < MIN_VALID_PB_ACCURACY
+                  ? `Runs below ${MIN_VALID_PB_ACCURACY}% accuracy do not count toward your Personal Best. Slow down slightly to eliminate typos and backspaces — accuracy directly protects your Band score.`
+                  : 'Mistyped or unfixed words give 0 Net WPM. Focus on hitting every letter accurately first; smooth speed follows naturally.'}
+            </p>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
-            Target Benchmark: <strong className="text-foreground">35+ WPM</strong> (Allows finishing 300 words in ~8.5 mins)
+            Target Benchmark: <strong className="text-foreground">{TYPING_TARGET_WPM}+ Net WPM</strong> at{' '}
+            <strong className="text-foreground">{TYPING_TARGET_ACCURACY}%+ accuracy</strong> (300 words in ~8.5 mins)
           </span>
           <button
             type="button"
@@ -224,7 +566,7 @@ function Cd1CopyPasteAndWpmLab() {
             className="inline-flex items-center gap-1 text-foreground font-medium hover:underline cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Timer
+            {metrics.isComplete ? 'Practice Again' : 'Reset Timer'}
           </button>
         </div>
       </div>
