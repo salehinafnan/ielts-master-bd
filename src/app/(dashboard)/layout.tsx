@@ -26,6 +26,7 @@ import { useExamStore } from '@/store/useExamStore';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Badge, BadgeProps } from '@/components/ui/badge';
+import { subscribeProfileUpdated } from '@/lib/profile-events';
 
 const SIDEBAR_STORAGE_KEY = 'ielts-sidebar-collapsed';
 const SIDEBAR_EVENT = 'ielts-sidebar-toggle';
@@ -77,6 +78,7 @@ const TIER_LABELS: Record<
 
 const ROUTE_TITLES: { prefix: string; title: string }[] = [
   { prefix: '/dashboard', title: 'Overview' },
+  { prefix: '/profile', title: 'Profile & Security' },
   { prefix: '/academy', title: 'Master Curriculum' },
   { prefix: '/tests', title: 'Mock Tests' },
   { prefix: '/cambridge-grader', title: 'Cambridge Grader' },
@@ -152,6 +154,95 @@ function BreadcrumbSection() {
   );
 }
 
+interface SidebarProfileCardProps {
+  collapsed: boolean;
+  displayName: string;
+  displayEmail: string;
+  tierConfig: { label: string; variant: BadgeProps['variant'] };
+  currentTier: UserProfile['subscription_tier'];
+  onNavigate: () => void;
+  active?: boolean;
+}
+
+function SidebarProfileCardView({
+  collapsed,
+  displayName,
+  displayEmail,
+  tierConfig,
+  currentTier,
+  onNavigate,
+  active = false,
+}: SidebarProfileCardProps) {
+  if (collapsed) {
+    return (
+      <Link
+        href="/profile"
+        onClick={onNavigate}
+        title={`${displayName} (${tierConfig.label}) — Manage Profile`}
+        aria-label={`Open profile settings for ${displayName}`}
+        className={cn(
+          'mx-auto flex h-9 w-9 items-center justify-center rounded-full border bg-background text-xs font-medium text-foreground transition-colors hover:border-foreground/40 hover:bg-muted',
+          active ? 'border-foreground/50 ring-2 ring-ring/20' : 'border-border'
+        )}
+      >
+        {displayName.charAt(0).toUpperCase() || <User className="h-4 w-4" />}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'group relative rounded-lg border bg-background px-3 py-2.5 transition-colors hover:border-foreground/30 hover:bg-muted/40',
+        active ? 'border-foreground/40 bg-muted/40' : 'border-border'
+      )}
+    >
+      <Link
+        href="/profile"
+        onClick={onNavigate}
+        aria-label={`Open profile and security settings for ${displayName}`}
+        className="flex items-center gap-2.5 focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg"
+      >
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-medium text-foreground">
+          {displayName.charAt(0).toUpperCase() || <User className="h-3.5 w-3.5" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium text-foreground leading-tight">
+            {displayName}
+          </p>
+          {displayEmail && (
+            <p className="truncate font-mono text-[10px] text-muted-foreground leading-tight mt-0.5">
+              {displayEmail}
+            </p>
+          )}
+        </div>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+      </Link>
+      <div className="mt-2 flex items-center justify-between gap-2 pt-2 border-t border-border">
+        <Badge variant={tierConfig.variant}>{tierConfig.label}</Badge>
+        {currentTier === 'free' ? (
+          <Link
+            href="/pricing"
+            onClick={onNavigate}
+            className="relative z-10 text-[11px] font-medium text-foreground hover:underline"
+          >
+            Upgrade
+          </Link>
+        ) : (
+          <span className="font-mono text-[10px] text-muted-foreground transition-colors group-hover:text-foreground">
+            Account
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SidebarProfileCard(props: Omit<SidebarProfileCardProps, 'active'>) {
+  const pathname = usePathname();
+  return <SidebarProfileCardView {...props} active={pathname.startsWith('/profile')} />;
+}
+
 export default function DashboardLayout({
   children,
 }: {
@@ -192,6 +283,23 @@ export default function DashboardLayout({
     }
 
     fetchUserProfile();
+
+    const unsubscribe = subscribeProfileUpdated((detail) => {
+      if (detail.full_name !== undefined) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                full_name: detail.full_name ?? prev.full_name,
+              }
+            : prev
+        );
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, [supabase]);
 
   const handleSignOut = async () => {
@@ -290,44 +398,27 @@ export default function DashboardLayout({
 
       {/* Bottom User Card & Sign Out */}
       <div className={cn('border-t border-border py-3 space-y-2', collapsed ? 'px-2' : 'px-3')}>
-        {collapsed ? (
-          <div
-            title={`${displayName} (${tierConfig.label})`}
-            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-xs font-medium text-foreground"
-          >
-            {displayName.charAt(0).toUpperCase() || <User className="h-4 w-4" />}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-border bg-background px-3 py-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-medium text-foreground">
-                {displayName.charAt(0).toUpperCase() || <User className="h-3.5 w-3.5" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-foreground leading-tight">
-                  {displayName}
-                </p>
-                {displayEmail && (
-                  <p className="truncate font-mono text-[10px] text-muted-foreground leading-tight mt-0.5">
-                    {displayEmail}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-2 pt-2 border-t border-border">
-              <Badge variant={tierConfig.variant}>{tierConfig.label}</Badge>
-              {currentTier === 'free' && (
-                <Link
-                  href="/pricing"
-                  onClick={() => setMobileOpen(false)}
-                  className="text-[11px] font-medium text-foreground hover:underline"
-                >
-                  Upgrade
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
+        <Suspense
+          fallback={
+            <SidebarProfileCardView
+              collapsed={collapsed}
+              displayName={displayName}
+              displayEmail={displayEmail}
+              tierConfig={tierConfig}
+              currentTier={currentTier}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          }
+        >
+          <SidebarProfileCard
+            collapsed={collapsed}
+            displayName={displayName}
+            displayEmail={displayEmail}
+            tierConfig={tierConfig}
+            currentTier={currentTier}
+            onNavigate={() => setMobileOpen(false)}
+          />
+        </Suspense>
 
         <button
           type="button"

@@ -352,57 +352,74 @@ export function evaluateConfirmPassword(
   return 'mismatch';
 }
 
-export interface RegistrationValidationResult {
+export interface DisplayNameValidationResult {
   valid: boolean;
   error: string | null;
-  field: 'fullName' | 'email' | 'password' | 'confirmPassword' | null;
   trimmedName: string;
-  trimmedEmail: string;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_DISPLAY_NAME_LENGTH = 100;
 
-export function validateRegistrationFields(input: {
-  fullName: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-}): RegistrationValidationResult {
-  const trimmedName = input.fullName.trim();
-  const trimmedEmail = input.email.trim();
-
+export function validateDisplayName(fullName: string): DisplayNameValidationResult {
+  const trimmedName = fullName.trim();
   if (trimmedName.length < 2) {
     return {
       valid: false,
       error: 'Please enter your full name (at least 2 characters).',
-      field: 'fullName',
       trimmedName,
-      trimmedEmail,
     };
   }
-
-  if (!EMAIL_PATTERN.test(trimmedEmail)) {
+  if (trimmedName.length > MAX_DISPLAY_NAME_LENGTH) {
     return {
       valid: false,
-      error: 'Please enter a valid email address.',
-      field: 'email',
+      error: `Full name must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`,
       trimmedName,
-      trimmedEmail,
+    };
+  }
+  return {
+    valid: true,
+    error: null,
+    trimmedName,
+  };
+}
+
+export interface PasswordUpdateValidationResult {
+  valid: boolean;
+  error: string | null;
+  field: 'currentPassword' | 'password' | 'confirmPassword' | null;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
+
+/**
+ * Shared validator for new-password creation (registration, password reset, and profile updates).
+ */
+export function validatePasswordUpdate(input: {
+  password: string;
+  confirmPassword: string;
+  currentPassword?: string;
+  requireCurrentPassword?: boolean;
+  context?: PasswordContext;
+}): PasswordUpdateValidationResult {
+  if (input.requireCurrentPassword && (!input.currentPassword || input.currentPassword.length === 0)) {
+    return {
+      valid: false,
+      error: 'Please enter your current password.',
+      field: 'currentPassword',
     };
   }
 
-  const strength = evaluatePasswordStrength(input.password, {
-    fullName: trimmedName,
-    email: trimmedEmail,
-  });
+  const strength = evaluatePasswordStrength(input.password, input.context);
 
   if (!strength.checks.minLength) {
     return {
       valid: false,
       error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
       field: 'password',
-      trimmedName,
-      trimmedEmail,
     };
   }
 
@@ -413,8 +430,14 @@ export function validateRegistrationFields(input: {
         strength.hint ||
         'Please choose a stronger password with mixed letters, numbers, or symbols.',
       field: 'password',
-      trimmedName,
-      trimmedEmail,
+    };
+  }
+
+  if (input.requireCurrentPassword && input.currentPassword === input.password) {
+    return {
+      valid: false,
+      error: 'New password must be different from your current password.',
+      field: 'password',
     };
   }
 
@@ -423,8 +446,6 @@ export function validateRegistrationFields(input: {
       valid: false,
       error: 'Please confirm your password.',
       field: 'confirmPassword',
-      trimmedName,
-      trimmedEmail,
     };
   }
 
@@ -433,6 +454,68 @@ export function validateRegistrationFields(input: {
       valid: false,
       error: 'Passwords do not match. Please re-enter carefully.',
       field: 'confirmPassword',
+    };
+  }
+
+  return {
+    valid: true,
+    error: null,
+    field: null,
+  };
+}
+
+export interface RegistrationValidationResult {
+  valid: boolean;
+  error: string | null;
+  field: 'fullName' | 'email' | 'password' | 'confirmPassword' | null;
+  trimmedName: string;
+  trimmedEmail: string;
+}
+
+export function validateRegistrationFields(input: {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}): RegistrationValidationResult {
+  const nameResult = validateDisplayName(input.fullName);
+  const trimmedName = nameResult.trimmedName;
+  const trimmedEmail = input.email.trim();
+
+  if (!nameResult.valid) {
+    return {
+      valid: false,
+      error: nameResult.error,
+      field: 'fullName',
+      trimmedName,
+      trimmedEmail,
+    };
+  }
+
+  if (!isValidEmail(trimmedEmail)) {
+    return {
+      valid: false,
+      error: 'Please enter a valid email address.',
+      field: 'email',
+      trimmedName,
+      trimmedEmail,
+    };
+  }
+
+  const passwordResult = validatePasswordUpdate({
+    password: input.password,
+    confirmPassword: input.confirmPassword,
+    context: {
+      fullName: trimmedName,
+      email: trimmedEmail,
+    },
+  });
+
+  if (!passwordResult.valid) {
+    return {
+      valid: false,
+      error: passwordResult.error,
+      field: passwordResult.field === 'confirmPassword' ? 'confirmPassword' : 'password',
       trimmedName,
       trimmedEmail,
     };

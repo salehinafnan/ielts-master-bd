@@ -37,7 +37,8 @@ function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get('redirectTo') || '/dashboard';
-  const safeRedirect = redirectTo.startsWith('/') ? redirectTo : '/dashboard';
+  const safeRedirect =
+    redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/dashboard';
 
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -45,6 +46,10 @@ function LoginFormContent() {
   const [error, setError] = React.useState<string | null>(searchParams.get('error'));
   const [loading, setLoading] = React.useState(false);
   const [googleLoading, setGoogleLoading] = React.useState(false);
+
+  const forgotPasswordHref = email.trim()
+    ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+    : '/forgot-password';
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,12 +180,20 @@ function LoginFormContent() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="login-password"
-                    className="block text-xs font-medium text-foreground"
-                  >
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-medium text-foreground"
+                    >
+                      Password
+                    </label>
+                    <Link
+                      href={forgotPasswordHref}
+                      className="text-[11px] font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
                   <div className="relative">
                     <input
                       id="login-password"

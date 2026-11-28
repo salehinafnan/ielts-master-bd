@@ -621,6 +621,12 @@ export default function Home() {
                 {item.label}
               </Link>
             ))}
+            <Link href="/privacy" className="hover:text-foreground transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-foreground transition-colors">
+              Terms
+            </Link>
             <Link href="/login" className="hover:text-foreground transition-colors">
               Sign In
             </Link>

@@ -35,6 +35,7 @@ export async function proxy(request: NextRequest) {
 
   const protectedPrefixes = [
     '/dashboard',
+    '/profile',
     '/academy',
     '/tests',
     '/cambridge-grader',
