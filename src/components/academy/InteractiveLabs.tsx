@@ -81,6 +81,7 @@ function Cd1CopyPasteAndWpmLab() {
   const [nowTick, setNowTick] = useState<number>(0);
   const [keystrokes, setKeystrokes] = useState<KeystrokeTallies>({ correct: 0, incorrect: 0 });
   const [hasRecordedCurrentRun, setHasRecordedCurrentRun] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   const isRunning = startTime !== null && endTime === null;
 
@@ -120,9 +121,17 @@ function Cd1CopyPasteAndWpmLab() {
     setHasRecordedCurrentRun(false);
   };
 
+  const focusTypingSurface = () => {
+    const input = typingInputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const len = input.value.length;
+    input.setSelectionRange(len, len);
+  };
+
   const handleResetWpm = () => {
     resetRunState();
-    typingInputRef.current?.focus();
+    window.requestAnimationFrame(() => focusTypingSurface());
   };
 
   const finalizeRun = (
@@ -194,6 +203,25 @@ function Cd1CopyPasteAndWpmLab() {
   };
 
   const handleTypingKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ArrowDown' ||
+      e.key === 'Home' ||
+      e.key === 'End' ||
+      e.key === 'PageUp' ||
+      e.key === 'PageDown'
+    ) {
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.currentTarget.blur();
+      return;
+    }
+
     if (e.key === 'Enter') {
       e.preventDefault();
       if (endTime !== null) {
@@ -210,6 +238,14 @@ function Cd1CopyPasteAndWpmLab() {
         const now = Date.now();
         finalizeRun(typedText, keystrokes, startTime ?? now, now);
       }
+    }
+  };
+
+  const handlePinCaretToEnd = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    const len = el.value.length;
+    if (el.selectionStart !== len || el.selectionEnd !== len) {
+      el.setSelectionRange(len, len);
     }
   };
 
@@ -375,78 +411,115 @@ function Cd1CopyPasteAndWpmLab() {
           </div>
         </div>
 
-        {/* Interactive Monkeytype-style word/character display */}
+        {/* Single Unified Monkeytype / Keybr Typing Surface */}
         <div
-          onClick={() => typingInputRef.current?.focus()}
-          className="p-4 rounded-lg bg-background border border-border font-mono text-xs sm:text-sm leading-relaxed select-none cursor-text flex flex-wrap gap-x-[0.42em] gap-y-1.5"
+          onClick={focusTypingSurface}
+          className={cn(
+            'relative rounded-xl bg-background border transition-all p-5 sm:p-6 select-none cursor-text space-y-4',
+            isFocused
+              ? 'border-foreground ring-2 ring-foreground/10'
+              : 'border-border hover:border-foreground/40'
+          )}
         >
-          {metrics.words.map((word) => {
-            const wordHasError = word.isCompleted && !word.isExactMatch;
-            return (
-              <span
-                key={word.index}
-                className={cn(
-                  'inline-flex items-baseline',
-                  wordHasError && 'underline decoration-rose-500 decoration-2 underline-offset-4'
-                )}
-              >
-                {word.target.split('').map((expectedChar, charIdx) => {
-                  const hasTypedChar = charIdx < word.typed.length;
-                  const typedChar = word.typed[charIdx];
-                  const isCorrect = hasTypedChar && typedChar === expectedChar;
-                  const isCaretHere =
-                    word.isActive &&
-                    ((word.typed.length === charIdx && word.extraChars.length === 0) ||
-                      (typedText === '' && word.index === 0 && charIdx === 0));
+          {/* Hidden accessible keyboard input pinned synchronously to visual caret */}
+          <textarea
+            ref={typingInputRef}
+            value={typedText}
+            readOnly={endTime !== null}
+            onChange={handleTypingChange}
+            onKeyDown={handleTypingKeyDown}
+            onSelect={handlePinCaretToEnd}
+            onFocus={(e) => {
+              setIsFocused(true);
+              handlePinCaretToEnd(e);
+            }}
+            onBlur={() => setIsFocused(false)}
+            onPaste={handleRejectPasteOrDrop}
+            onDrop={handleRejectPasteOrDrop}
+            spellCheck={false}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            data-gramm="false"
+            data-gramm_editor="false"
+            data-enable-grammarly="false"
+            aria-label="CD-IELTS typing speed and accuracy benchmark input"
+            className="absolute inset-0 h-full w-full opacity-0 pointer-events-none resize-none"
+          />
 
-                  return (
-                    <span
-                      key={charIdx}
-                      className={cn(
-                        'relative',
-                        !hasTypedChar && 'text-muted-foreground/75',
-                        hasTypedChar && isCorrect && 'text-emerald-600 dark:text-emerald-400',
-                        hasTypedChar &&
-                          !isCorrect &&
-                          'text-rose-600 dark:text-rose-400 bg-rose-500/15 rounded-[2px]',
-                        isCaretHere &&
-                          'before:content-[""] before:absolute before:left-0 before:top-[2px] before:bottom-[2px] before:w-[2px] before:bg-foreground'
-                      )}
-                    >
-                      {expectedChar}
+          <div className="font-mono text-sm sm:text-[15px] leading-[1.9] tracking-[0.01em] flex flex-wrap gap-x-[0.45em] gap-y-2">
+            {metrics.words.map((word) => {
+              const wordHasError = word.isCompleted && !word.isExactMatch;
+              return (
+                <span
+                  key={word.index}
+                  className={cn(
+                    'inline-flex items-baseline',
+                    wordHasError && 'underline decoration-rose-500 decoration-2 underline-offset-4'
+                  )}
+                >
+                  {word.target.split('').map((expectedChar, charIdx) => {
+                    const hasTypedChar = charIdx < word.typed.length;
+                    const typedChar = word.typed[charIdx];
+                    const isCorrect = hasTypedChar && typedChar === expectedChar;
+                    const isCaretHere =
+                      word.isActive &&
+                      ((word.typed.length === charIdx && word.extraChars.length === 0) ||
+                        (typedText === '' && word.index === 0 && charIdx === 0));
+
+                    return (
+                      <span
+                        key={charIdx}
+                        className={cn(
+                          'relative',
+                          !hasTypedChar && 'text-muted-foreground/75',
+                          hasTypedChar && isCorrect && 'text-emerald-600 dark:text-emerald-400',
+                          hasTypedChar &&
+                            !isCorrect &&
+                            'text-rose-600 dark:text-rose-400 bg-rose-500/15 rounded-[2px]',
+                          isCaretHere &&
+                            (isFocused
+                              ? 'before:content-[""] before:absolute before:-left-[1px] before:top-[3px] before:bottom-[3px] before:w-[2px] before:bg-foreground before:animate-pulse'
+                              : 'before:content-[""] before:absolute before:-left-[1px] before:top-[3px] before:bottom-[3px] before:w-[2px] before:bg-muted-foreground/60')
+                        )}
+                      >
+                        {expectedChar}
+                      </span>
+                    );
+                  })}
+                  {word.extraChars && (
+                    <span className="text-rose-600 dark:text-rose-400 bg-rose-500/20 rounded-[2px] px-[1px]">
+                      {word.extraChars}
                     </span>
-                  );
-                })}
-                {word.extraChars && (
-                  <span className="text-rose-600 dark:text-rose-400 bg-rose-500/20 rounded-[2px] px-[1px]">
-                    {word.extraChars}
-                  </span>
-                )}
-                {word.isActive && word.typed.length >= word.target.length && (
-                  <span className="inline-block w-[2px] h-[1em] bg-foreground align-middle ml-[1px]" />
-                )}
-              </span>
-            );
-          })}
-        </div>
+                  )}
+                  {word.isActive && word.typed.length >= word.target.length && (
+                    <span
+                      className={cn(
+                        'inline-block w-[2px] h-[1.05em] align-middle ml-[1px]',
+                        isFocused ? 'bg-foreground animate-pulse' : 'bg-muted-foreground/60'
+                      )}
+                    />
+                  )}
+                </span>
+              );
+            })}
+          </div>
 
-        <textarea
-          ref={typingInputRef}
-          rows={3}
-          value={typedText}
-          readOnly={endTime !== null}
-          onChange={handleTypingChange}
-          onKeyDown={handleTypingKeyDown}
-          onPaste={handleRejectPasteOrDrop}
-          onDrop={handleRejectPasteOrDrop}
-          spellCheck={false}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          aria-label="CD-IELTS typing speed benchmark input"
-          placeholder="Start typing the sentence above on your keyboard — both speed and clean spelling count..."
-          className="w-full rounded-lg border border-border bg-background p-3 text-xs sm:text-sm font-mono text-foreground placeholder:font-sans placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
-        />
+          <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-muted-foreground">
+            <span>
+              {metrics.isComplete
+                ? 'Run complete — press Enter or Reset to test again'
+                : isFocused
+                  ? 'Keyboard active · Backspace fixes words · Copy-paste disabled'
+                  : hasStarted
+                    ? 'Paused focus — click box to resume typing'
+                    : 'Click anywhere in this box and start typing directly on your keyboard'}
+            </span>
+            <span className="tabular-nums">
+              {metrics.correctWords}/{metrics.totalTargetWords} words clean
+            </span>
+          </div>
+        </div>
 
         {lastWordHasPendingError && (
           <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -455,66 +528,68 @@ function Cd1CopyPasteAndWpmLab() {
         )}
 
         {/* Live & Final Monkeytype Breakdown Strip */}
-        {(hasStarted || metrics.isComplete) && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-            <div className="rounded-lg border border-border bg-background px-3 py-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Net WPM
-              </div>
-              <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
-                {metrics.hasStabilizedWpm ? metrics.netWpm : '—'}
-              </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <div className="rounded-lg border border-border bg-background px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Net WPM
             </div>
-            <div className="rounded-lg border border-border bg-background px-3 py-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Raw WPM
-              </div>
-              <div className="font-mono text-sm font-semibold tabular-nums text-muted-foreground mt-0.5">
-                {metrics.hasStabilizedWpm ? metrics.rawWpm : '—'}
-              </div>
+            <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
+              {hasStarted && metrics.hasStabilizedWpm ? metrics.netWpm : '—'}
             </div>
-            <div className="rounded-lg border border-border bg-background px-3 py-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Accuracy
-              </div>
-              <div
-                className={cn(
-                  'font-mono text-sm font-semibold tabular-nums mt-0.5',
-                  metrics.accuracy >= TYPING_TARGET_ACCURACY
+          </div>
+          <div className="rounded-lg border border-border bg-background px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Raw WPM
+            </div>
+            <div className="font-mono text-sm font-semibold tabular-nums text-muted-foreground mt-0.5">
+              {hasStarted && metrics.hasStabilizedWpm ? metrics.rawWpm : '—'}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-background px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Accuracy
+            </div>
+            <div
+              className={cn(
+                'font-mono text-sm font-semibold tabular-nums mt-0.5',
+                !hasStarted
+                  ? 'text-muted-foreground'
+                  : metrics.accuracy >= TYPING_TARGET_ACCURACY
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : metrics.accuracy >= MIN_VALID_PB_ACCURACY
                       ? 'text-amber-600 dark:text-amber-400'
                       : 'text-rose-600 dark:text-rose-400'
-                )}
-              >
-                {metrics.accuracy}%
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-background px-3 py-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Wrong Words
-              </div>
-              <div
-                className={cn(
-                  'font-mono text-sm font-semibold tabular-nums mt-0.5',
-                  metrics.incorrectWords === 0
-                    ? 'text-foreground'
-                    : 'text-rose-600 dark:text-rose-400'
-                )}
-              >
-                {metrics.incorrectWords} / {metrics.totalTargetWords}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-background px-3 py-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Time
-              </div>
-              <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
-                {(elapsedMs / 1000).toFixed(1)}s
-              </div>
+              )}
+            >
+              {hasStarted ? `${metrics.accuracy}%` : '—'}
             </div>
           </div>
-        )}
+          <div className="rounded-lg border border-border bg-background px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Wrong Words
+            </div>
+            <div
+              className={cn(
+                'font-mono text-sm font-semibold tabular-nums mt-0.5',
+                !hasStarted
+                  ? 'text-muted-foreground'
+                  : metrics.incorrectWords === 0
+                    ? 'text-foreground'
+                    : 'text-rose-600 dark:text-rose-400'
+              )}
+            >
+              {hasStarted ? `${metrics.incorrectWords} / ${metrics.totalTargetWords}` : `0 / ${metrics.totalTargetWords}`}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-background px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              Time
+            </div>
+            <div className="font-mono text-sm font-semibold tabular-nums text-foreground mt-0.5">
+              {(elapsedMs / 1000).toFixed(1)}s
+            </div>
+          </div>
+        </div>
 
         {/* Completion Evaluation Callout */}
         {metrics.isComplete && (
