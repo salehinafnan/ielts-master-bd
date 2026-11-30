@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   Flag,
   Highlighter,
   Layers,
+  LogOut,
   Menu,
   Monitor,
   Radar,
@@ -24,6 +26,12 @@ import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { subscribeProfileUpdated } from '@/lib/profile-events';
+import { getEffectiveTierAt, PLAN_SHORT_LABEL } from '@/lib/subscription';
+import { createClient } from '@/lib/supabase/client';
+import type { SubscriptionTier } from '@/lib/types';
+import { useExamStore } from '@/store/useExamStore';
+import type { User } from '@supabase/supabase-js';
 import { cn } from 'cn';
 
 const NAV_LINKS = [
@@ -104,7 +112,118 @@ const BLINDSPOT_ROWS = [
 ] as const;
 
 export default function Home() {
+  const router = useRouter();
+  const supabase = React.useMemo(() => createClient(), []);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [sessionUser, setSessionUser] = React.useState<User | null>(null);
+  const [profileName, setProfileName] = React.useState<string | null>(null);
+  const [effectiveTier, setEffectiveTier] = React.useState<SubscriptionTier>('free');
+  const [signingOut, setSigningOut] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+
+    async function loadProfileForUser(user: User) {
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('full_name, subscription_tier, subscription_expires_at')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (!active || !data) return;
+        setProfileName(data.full_name || null);
+        setEffectiveTier(getEffectiveTierAt(data, Date.now()));
+      } catch {
+        // Keep metadata fallback if profile query fails
+      }
+    }
+
+    async function syncAuthState() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!active) return;
+        if (session?.user) {
+          setSessionUser(session.user);
+        }
+
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!active) return;
+
+        if (!user) {
+          setSessionUser(null);
+          setProfileName(null);
+          setEffectiveTier('free');
+          return;
+        }
+
+        setSessionUser(user);
+        await loadProfileForUser(user);
+      } catch {
+        // Leave signed-out fallback if auth check fails
+      }
+    }
+
+    syncAuthState();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      const nextUser = session?.user ?? null;
+      setSessionUser(nextUser);
+      if (!nextUser) {
+        setProfileName(null);
+        setEffectiveTier('free');
+      } else {
+        loadProfileForUser(nextUser);
+      }
+    });
+
+    const unsubscribeProfile = subscribeProfileUpdated((detail) => {
+      if (detail.full_name !== undefined) {
+        setProfileName(detail.full_name);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      unsubscribeProfile();
+    };
+  }, [supabase]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      useExamStore.getState().resetExam();
+      await supabase.auth.signOut();
+      setSessionUser(null);
+      setProfileName(null);
+      setEffectiveTier('free');
+      setMobileMenuOpen(false);
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const metadataName =
+    typeof sessionUser?.user_metadata?.full_name === 'string'
+      ? sessionUser.user_metadata.full_name
+      : typeof sessionUser?.user_metadata?.name === 'string'
+        ? sessionUser.user_metadata.name
+        : null;
+  const displayEmail = sessionUser?.email || '';
+  const displayName = (profileName || metadataName || displayEmail.split('@')[0] || 'Student').trim();
+  const avatarInitial = displayName.charAt(0).toUpperCase() || 'S';
+  const activeTierLabel = effectiveTier !== 'free' ? PLAN_SHORT_LABEL[effectiveTier] : 'Free Tier';
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-foreground selection:text-background">
@@ -135,18 +254,47 @@ export default function Home() {
 
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
             <ThemeToggle variant="icon" />
-            <Link
-              href="/login"
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/dashboard"
-              className={buttonVariants({ variant: 'default', size: 'sm' })}
-            >
-              Start Practicing
-            </Link>
+            {sessionUser ? (
+              <>
+                <Link
+                  href="/profile"
+                  title={displayEmail || 'Profile & Security'}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost', size: 'sm' }),
+                    'gap-2 px-2.5 text-foreground'
+                  )}
+                >
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-foreground font-mono text-[10px] font-semibold text-background">
+                    {avatarInitial}
+                  </span>
+                  <span className="max-w-[130px] truncate text-xs font-medium">
+                    {displayName}
+                  </span>
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'gap-1.5')}
+                >
+                  <span>Dashboard</span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/dashboard"
+                  className={buttonVariants({ variant: 'default', size: 'sm' })}
+                >
+                  Start Practicing
+                </Link>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
@@ -183,20 +331,74 @@ export default function Home() {
                 <span className="text-xs font-medium text-muted-foreground">Appearance</span>
                 <ThemeToggle variant="segmented" />
               </div>
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'w-full')}
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/dashboard"
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(buttonVariants({ variant: 'default', size: 'default' }), 'w-full')}
-              >
-                Start Practicing
-              </Link>
+              {sessionUser ? (
+                <>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 transition-colors hover:bg-muted"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-foreground font-mono text-xs font-semibold text-background">
+                        {avatarInitial}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-foreground">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {displayEmail}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge
+                      variant={effectiveTier !== 'free' ? 'info' : 'secondary'}
+                      className="shrink-0 text-[10px]"
+                    >
+                      {activeTierLabel}
+                    </Badge>
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      buttonVariants({ variant: 'default', size: 'default' }),
+                      'w-full gap-1.5'
+                    )}
+                  >
+                    <span>Go to Dashboard</span>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="default"
+                    loading={signingOut}
+                    onClick={handleSignOut}
+                    className="w-full gap-1.5"
+                  >
+                    <LogOut className="size-3.5" />
+                    <span>{signingOut ? 'Signing Out...' : 'Sign Out'}</span>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'w-full')}
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(buttonVariants({ variant: 'default', size: 'default' }), 'w-full')}
+                  >
+                    Start Practicing
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -228,25 +430,51 @@ export default function Home() {
               </p>
 
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link
-                  href="/tests"
-                  className={cn(
-                    buttonVariants({ variant: 'default', size: 'lg' }),
-                    'h-11 w-full px-6 text-sm sm:w-auto'
-                  )}
-                >
-                  Launch Free Mock Exam
-                  <ArrowRight className="size-4" />
-                </Link>
-                <Link
-                  href="/academy"
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'lg' }),
-                    'h-11 w-full px-6 text-sm sm:w-auto'
-                  )}
-                >
-                  Explore 5-Step Sprints
-                </Link>
+                {sessionUser ? (
+                  <>
+                    <Link
+                      href="/dashboard"
+                      className={cn(
+                        buttonVariants({ variant: 'default', size: 'lg' }),
+                        'h-11 w-full px-6 text-sm sm:w-auto'
+                      )}
+                    >
+                      Open Dashboard
+                      <ArrowRight className="size-4" />
+                    </Link>
+                    <Link
+                      href="/tests"
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'lg' }),
+                        'h-11 w-full px-6 text-sm sm:w-auto'
+                      )}
+                    >
+                      Launch Mock Exam
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/tests"
+                      className={cn(
+                        buttonVariants({ variant: 'default', size: 'lg' }),
+                        'h-11 w-full px-6 text-sm sm:w-auto'
+                      )}
+                    >
+                      Launch Free Mock Exam
+                      <ArrowRight className="size-4" />
+                    </Link>
+                    <Link
+                      href="/academy"
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'lg' }),
+                        'h-11 w-full px-6 text-sm sm:w-auto'
+                      )}
+                    >
+                      Explore 5-Step Sprints
+                    </Link>
+                  </>
+                )}
               </div>
 
               <p className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
@@ -578,29 +806,59 @@ export default function Home() {
         {/* Final CTA Strip */}
         <section className="border-t border-border bg-surface/50">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:flex-row sm:items-center sm:px-6">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                Ready to measure your real CD-IELTS readiness?
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Start with a full diagnostic mock test or jump directly into 5-step sprints.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/register"
-                className={buttonVariants({ variant: 'default', size: 'lg' })}
-              >
-                Create Free Account
-                <ArrowRight className="size-4" />
-              </Link>
-              <Link
-                href="/pricing"
-                className={buttonVariants({ variant: 'outline', size: 'lg' })}
-              >
-                View Plans
-              </Link>
-            </div>
+            {sessionUser ? (
+              <>
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                    Ready to continue your CD-IELTS prep?
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Jump back into your overview dashboard, full mock tests, or 5-step sprints.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/dashboard"
+                    className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'gap-2')}
+                  >
+                    <span>Go to Dashboard</span>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                  <Link
+                    href={effectiveTier === 'pro_1y' ? '/profile' : '/pricing'}
+                    className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                  >
+                    {effectiveTier === 'pro_1y' ? 'Manage Account' : 'View Plans'}
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                    Ready to measure your real CD-IELTS readiness?
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Start with a full diagnostic mock test or jump directly into 5-step sprints.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/register"
+                    className={buttonVariants({ variant: 'default', size: 'lg' })}
+                  >
+                    Create Free Account
+                    <ArrowRight className="size-4" />
+                  </Link>
+                  <Link
+                    href="/pricing"
+                    className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                  >
+                    View Plans
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </section>
       </main>
@@ -627,9 +885,20 @@ export default function Home() {
             <Link href="/terms" className="hover:text-foreground transition-colors">
               Terms
             </Link>
-            <Link href="/login" className="hover:text-foreground transition-colors">
-              Sign In
-            </Link>
+            {sessionUser ? (
+              <>
+                <Link href="/dashboard" className="hover:text-foreground transition-colors">
+                  Dashboard
+                </Link>
+                <Link href="/profile" className="hover:text-foreground transition-colors">
+                  Account
+                </Link>
+              </>
+            ) : (
+              <Link href="/login" className="hover:text-foreground transition-colors">
+                Sign In
+              </Link>
+            )}
             <ThemeToggle variant="segmented" />
           </div>
         </div>

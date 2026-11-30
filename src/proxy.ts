@@ -55,6 +55,30 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
+  const authEntryRoutes = ['/login', '/register'];
+  const isAuthEntryRoute = authEntryRoutes.some(
+    (route) =>
+      request.nextUrl.pathname === route || request.nextUrl.pathname.startsWith(`${route}/`)
+  );
+
+  if (isAuthEntryRoute && user) {
+    const requestedRedirect = request.nextUrl.searchParams.get('redirectTo') || '/dashboard';
+    const safeRedirect =
+      requestedRedirect.startsWith('/') &&
+      !requestedRedirect.startsWith('//') &&
+      !authEntryRoutes.some(
+        (route) => requestedRedirect === route || requestedRedirect.startsWith(`${route}/`)
+      )
+        ? requestedRedirect
+        : '/dashboard';
+
+    const redirectResponse = NextResponse.redirect(new URL(safeRedirect, request.url));
+    for (const cookie of response.cookies.getAll()) {
+      redirectResponse.cookies.set(cookie);
+    }
+    return redirectResponse;
+  }
+
   return response;
 }
 

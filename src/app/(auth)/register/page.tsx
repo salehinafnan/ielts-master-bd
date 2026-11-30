@@ -78,6 +78,19 @@ export default function RegisterPage() {
   const confirmInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (active && user) {
+        router.replace('/dashboard');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  React.useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = window.setInterval(() => {
       setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));

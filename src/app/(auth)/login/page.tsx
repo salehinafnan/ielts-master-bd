@@ -51,6 +51,19 @@ function LoginFormContent() {
     ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
     : '/forgot-password';
 
+  React.useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (active && user) {
+        router.replace(safeRedirect);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [router, safeRedirect]);
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
