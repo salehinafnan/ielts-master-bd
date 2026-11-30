@@ -117,6 +117,7 @@ export const PLAN_CATALOG: Record<SubscriptionPlanId, PricingPlanConfig> = {
       'All Cambridge 15–19 Answer Graders',
       '3 Daily AI Writing & Speaking evaluations',
       'Instant TRF scorecards & weakness drills',
+      'Target Band & Score Climb Planner',
     ],
   },
   pro_1m: {
@@ -146,13 +147,12 @@ export const PLAN_CATALOG: Record<SubscriptionPlanId, PricingPlanConfig> = {
     savingsBadge: 'Save 40%',
     dailyRateLabel: '৳600 / mo · Only ~৳20 / day',
     ctaLabel: 'Start 3-Month Pro',
-    valueHook: 'Only +৳800 above 1 Month for 3× days & 2× daily AI',
     duration: '90 days',
     durationDays: 90,
     dailyAiLimit: 10,
     badge: 'MOST POPULAR',
     popular: true,
-    tagline: 'Built for the full 8–12 week CD-IELTS prep cycle with double AI grading.',
+    tagline: 'Only +৳800 vs 1-Month — 3× access & 2× daily AI for 8–12 weeks.',
     features: [
       '90 days unrestricted access',
       '2× daily quota: 10 AI evaluations / day',

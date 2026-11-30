@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import {
+  evaluatePlanPurchaseAvailability,
+  isValidSubscriptionPlanId,
+  type PendingPaymentSnapshot,
+} from '@/lib/subscription';
 import { PLAN_CATALOG, SubscriptionPlanId } from '@/lib/types';
 
-const VALID_PLANS = ['crash_7d', 'pro_1m', 'pro_3m', 'pro_1y'] as const;
 const VALID_METHODS = ['bkash', 'nagad'] as const;
 
 export async function POST(req: NextRequest) {
@@ -23,7 +27,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { planRequested, paymentMethod, senderPhone, trxId } = body;
 
-    if (!VALID_PLANS.includes(planRequested)) {
+    if (!isValidSubscriptionPlanId(planRequested)) {
       return NextResponse.json(
         { error: 'Invalid plan selected.' },
         { status: 400 }
@@ -53,6 +57,52 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const [
+      { data: userProfile, error: profileErr },
+      { data: existingPendingRow, error: pendingErr },
+    ] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('subscription_tier, subscription_expires_at')
+        .eq('id', user.id)
+        .maybeSingle(),
+      supabase
+        .from('payment_requests')
+        .select('id, plan_requested, amount_bdt, payment_method, trx_id, created_at')
+        .eq('user_id', user.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (profileErr || pendingErr) {
+      console.error('Error verifying user subscription state:', profileErr || pendingErr);
+      return NextResponse.json(
+        { error: 'Unable to verify your current plan status. Please try again.' },
+        { status: 500 }
+      );
+    }
+
+    const pendingPayment = (existingPendingRow as PendingPaymentSnapshot | null) ?? null;
+    const evaluation = evaluatePlanPurchaseAvailability({
+      profile: userProfile,
+      targetPlanId: planRequested,
+      pendingPayment,
+    });
+
+    if (!evaluation.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            evaluation.blockReason ||
+            'This plan is not available for purchase with your current subscription state.',
+          code: evaluation.reason,
+        },
+        { status: 409 }
+      );
+    }
+
     const canonicalAmountBdt = PLAN_CATALOG[planRequested as SubscriptionPlanId].price;
 
     const { data: requestRecord, error: dbErr } = await supabase
@@ -66,11 +116,18 @@ export async function POST(req: NextRequest) {
         trx_id: cleanTrx,
         status: 'pending',
       })
-      .select('id')
+      .select('id, plan_requested, amount_bdt, payment_method, trx_id, created_at')
       .single();
 
     if (dbErr) {
       if (dbErr.code === '23505') {
+        const errText = `${dbErr.message || ''} ${dbErr.details || ''}`.toLowerCase();
+        if (errText.includes('pending')) {
+          return NextResponse.json(
+            { error: 'You already have a pending payment request awaiting review.' },
+            { status: 409 }
+          );
+        }
         return NextResponse.json(
           { error: 'This Transaction ID (TrxID) has already been submitted.' },
           { status: 400 }
@@ -101,12 +158,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, paymentId: requestRecord?.id }, { status: 200 });
-  } catch (err: any) {
-    console.error('Payment submission exception:', err);
     return NextResponse.json(
-      { error: err.message || 'Internal server error processing payment request.' },
-      { status: 500 }
+      {
+        success: true,
+        paymentId: requestRecord?.id,
+        payment: requestRecord,
+      },
+      { status: 200 }
     );
+  } catch (err: unknown) {
+    console.error('Payment submission exception:', err);
+    const message =
+      err instanceof Error ? err.message : 'Internal server error processing payment request.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

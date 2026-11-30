@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { PLAN_CATALOG, SubscriptionPlanId } from '@/lib/types';
+import {
+  computeExtendedExpiryIso,
+  isValidSubscriptionPlanId,
+  resolvePostApprovalTier,
+} from '@/lib/subscription';
+import { PLAN_CATALOG, type SubscriptionPlanId } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,13 +52,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment request not found' }, { status: 404 });
     }
 
+    if (paymentReq.status !== 'pending') {
+      return NextResponse.json(
+        { error: `This payment request was already ${paymentReq.status}.` },
+        { status: 409 }
+      );
+    }
+
     if (action === 'reject') {
-      const { error: rejErr } = await adminDb
+      const { data: rejectedRow, error: rejErr } = await adminDb
         .from('payment_requests')
         .update({ status: 'rejected' })
-        .eq('id', paymentId);
+        .eq('id', paymentId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
 
       if (rejErr) throw new Error(rejErr.message);
+      if (!rejectedRow) {
+        return NextResponse.json(
+          { error: 'This payment request was already processed.' },
+          { status: 409 }
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -61,52 +82,78 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const planId = paymentReq.plan_requested as SubscriptionPlanId;
+    const rawPlan: unknown = paymentReq.plan_requested;
+    if (!isValidSubscriptionPlanId(rawPlan)) {
+      return NextResponse.json({ error: 'Invalid requested plan on record' }, { status: 400 });
+    }
+
+    const planId: SubscriptionPlanId = rawPlan;
     const days = PLAN_CATALOG[planId]?.durationDays || 30;
 
-    const { data: targetProfile } = await adminDb
+    // Atomically transition pending -> approved first so concurrent clicks cannot credit days twice.
+    const { data: claimedRow, error: claimErr } = await adminDb
+      .from('payment_requests')
+      .update({ status: 'approved' })
+      .eq('id', paymentId)
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+
+    if (claimErr) throw new Error(claimErr.message);
+    if (!claimedRow) {
+      return NextResponse.json(
+        { error: 'This payment request was already approved or rejected.' },
+        { status: 409 }
+      );
+    }
+
+    const { data: targetProfile, error: profileReadErr } = await adminDb
       .from('profiles')
-      .select('subscription_expires_at')
+      .select('subscription_tier, subscription_expires_at')
       .eq('id', paymentReq.user_id)
       .maybeSingle();
 
-    const currentExpiryMs = targetProfile?.subscription_expires_at
-      ? new Date(targetProfile.subscription_expires_at).getTime()
-      : 0;
-    const baseTimeMs =
-      !Number.isNaN(currentExpiryMs) && currentExpiryMs > Date.now()
-        ? currentExpiryMs
-        : Date.now();
+    if (profileReadErr) {
+      await adminDb
+        .from('payment_requests')
+        .update({ status: 'pending' })
+        .eq('id', paymentId);
+      throw new Error(profileReadErr.message);
+    }
 
-    const expiresAt = new Date(baseTimeMs + days * 24 * 60 * 60 * 1000).toISOString();
-
-    const { error: reqErr } = await adminDb
-      .from('payment_requests')
-      .update({ status: 'approved' })
-      .eq('id', paymentId);
-
-    if (reqErr) throw new Error(reqErr.message);
+    const expiresAt = computeExtendedExpiryIso(targetProfile?.subscription_expires_at, days);
+    const resolvedTier = resolvePostApprovalTier(targetProfile, planId);
 
     const { error: profErr } = await adminDb
       .from('profiles')
       .update({
-        subscription_tier: planId,
+        subscription_tier: resolvedTier,
         subscription_expires_at: expiresAt,
       })
       .eq('id', paymentReq.user_id);
 
-    if (profErr) throw new Error(profErr.message);
+    if (profErr) {
+      await adminDb
+        .from('payment_requests')
+        .update({ status: 'pending' })
+        .eq('id', paymentId);
+      throw new Error(profErr.message);
+    }
+
+    const tierMessage =
+      resolvedTier !== planId
+        ? `Extended validity by ${days} days while preserving ${resolvedTier}.`
+        : `Account updated to ${resolvedTier} (+${days} days).`;
 
     return NextResponse.json({
       success: true,
       days,
       expiresAt,
-      message: `Account upgraded to ${planId} for ${days} days.`,
+      tier: resolvedTier,
+      message: tierMessage,
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Failed to process payment action' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to process payment action';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
