@@ -5,6 +5,7 @@ export const TYPING_TARGET_WPM = 35;
 export const TYPING_TARGET_ACCURACY = 95;
 export const MIN_VALID_PB_ACCURACY = 85;
 export const WPM_STABILIZATION_MS = 1000;
+export const MAX_EXTRA_CHARS_PER_WORD = 20;
 
 export interface KeystrokeTallies {
   correct: number;
@@ -45,25 +46,55 @@ export interface TypingMetricsResult {
 
 /**
  * Normalizes raw textarea input for a single-paragraph Monkeytype/Keybr test:
- * strips newlines, prevents leading space, collapses accidental double-spaces,
- * and caps the total number of space-separated words at `maxWords + 1`
- * (allowing at most one trailing space to end the final word).
+ * strips newlines/tabs, normalizes non-breaking spaces, prevents leading space,
+ * collapses accidental double-spaces, caps the total number of space-separated words
+ * at `maxWords + 1` (allowing at most one trailing space to end the final word),
+ * and clamps runaway extra wrong characters on any single word at `MAX_EXTRA_CHARS_PER_WORD`.
  */
-export function sanitizeTypingInput(rawNext: string, maxWords: number): string {
-  let cleaned = rawNext.replace(/[\r\n]+/g, '');
+export function sanitizeTypingInput(
+  rawNext: string,
+  target: number | readonly string[]
+): string {
+  const maxWords = typeof target === 'number' ? target : target.length;
+  let cleaned = rawNext.replace(/[\r\n\t]+/g, '').replace(/\u00A0/g, ' ');
   if (cleaned.startsWith(' ')) {
     cleaned = cleaned.trimStart();
   }
   cleaned = cleaned.replace(/ {2,}/g, ' ');
 
-  const parts = cleaned === '' ? [] : cleaned.split(' ');
+  let parts = cleaned === '' ? [] : cleaned.split(' ');
+  const hasTrailingBoundary = parts.length > maxWords;
   if (parts.length > maxWords + 1) {
-    cleaned = parts.slice(0, maxWords).join(' ') + ' ';
+    parts = [...parts.slice(0, maxWords), ''];
   } else if (parts.length === maxWords + 1 && parts[maxWords] !== '') {
-    cleaned = parts.slice(0, maxWords).join(' ') + ' ';
+    parts = [...parts.slice(0, maxWords), ''];
   }
 
-  return cleaned;
+  parts = parts.map((part, idx) => {
+    if (idx >= maxWords) return hasTrailingBoundary ? '' : part;
+    const expectedLen = typeof target === 'number' ? 32 : (target[idx]?.length ?? 32);
+    const maxLen = expectedLen + MAX_EXTRA_CHARS_PER_WORD;
+    return part.length > maxLen ? part.slice(0, maxLen) : part;
+  });
+
+  return parts.join(' ');
+}
+
+/**
+ * Returns true if the currently active typed word has reached the per-word
+ * maximum extra error character cap (`target.length + MAX_EXTRA_CHARS_PER_WORD`).
+ */
+export function isWordAtExtraCharLimit(
+  typedText: string,
+  targetWords: readonly string[]
+): boolean {
+  if (!typedText) return false;
+  const parts = typedText.split(' ');
+  const activeIdx = parts.length - 1;
+  if (activeIdx < 0 || activeIdx >= targetWords.length) return false;
+  const expected = targetWords[activeIdx];
+  const typedWord = parts[activeIdx] ?? '';
+  return typedWord.length >= expected.length + MAX_EXTRA_CHARS_PER_WORD;
 }
 
 /**

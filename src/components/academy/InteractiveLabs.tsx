@@ -11,8 +11,10 @@ import {
   TYPING_TARGET_WPM,
   TYPING_TARGET_ACCURACY,
   MIN_VALID_PB_ACCURACY,
+  MAX_EXTRA_CHARS_PER_WORD,
   KeystrokeTallies,
   sanitizeTypingInput,
+  isWordAtExtraCharLimit,
   extractTypedKeystrokeDelta,
   isTypingBenchmarkComplete,
   computeTypingMetrics,
@@ -162,11 +164,25 @@ function Cd1CopyPasteAndWpmLab() {
   const handleTypingChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (endTime !== null) return;
 
-    const sanitized = sanitizeTypingInput(e.target.value, TARGET_WPM_WORDS.length);
+    const rawNext = e.target.value;
+    const rawCollapsedSpaces = rawNext.replace(/[\r\n\t]+/g, '').replace(/ {2,}/g, ' ');
+    if (rawCollapsedSpaces.length - typedText.length > 4) {
+      appToast.warning(
+        'Copy-Paste Disabled Here',
+        'Type manually on your keyboard to measure authentic WPM and accuracy.'
+      );
+      return;
+    }
+
+    const sanitized = sanitizeTypingInput(rawNext, TARGET_WPM_WORDS);
     const now = Date.now();
 
     if (sanitized === '') {
       resetRunState();
+      return;
+    }
+
+    if (sanitized === typedText) {
       return;
     }
 
@@ -203,6 +219,14 @@ function Cd1CopyPasteAndWpmLab() {
   };
 
   const handleTypingKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      (e.metaKey || e.ctrlKey) &&
+      ['a', 'x', 'z', 'y'].includes(e.key.toLowerCase())
+    ) {
+      e.preventDefault();
+      return;
+    }
+
     if (
       e.key === 'ArrowLeft' ||
       e.key === 'ArrowRight' ||
@@ -258,6 +282,8 @@ function Cd1CopyPasteAndWpmLab() {
   };
 
   const hasStarted = startTime !== null && typedText.length > 0;
+  const wordOverflowCapped =
+    !metrics.isComplete && isWordAtExtraCharLimit(typedText, TARGET_WPM_WORDS);
   const currentLastWordIndex = typedText === '' ? -1 : typedText.split(' ').length - 1;
   const lastWordHasPendingError =
     !metrics.isComplete &&
@@ -415,7 +441,7 @@ function Cd1CopyPasteAndWpmLab() {
         <div
           onClick={focusTypingSurface}
           className={cn(
-            'relative rounded-xl bg-background border transition-all p-5 sm:p-6 select-none cursor-text space-y-4',
+            'relative rounded-xl bg-background border transition-all p-5 sm:p-6 select-none cursor-text space-y-4 overflow-hidden',
             isFocused
               ? 'border-foreground ring-2 ring-foreground/10'
               : 'border-border hover:border-foreground/40'
@@ -444,63 +470,94 @@ function Cd1CopyPasteAndWpmLab() {
             data-gramm_editor="false"
             data-enable-grammarly="false"
             aria-label="CD-IELTS typing speed and accuracy benchmark input"
-            className="absolute inset-0 h-full w-full opacity-0 pointer-events-none resize-none"
+            className="absolute inset-0 h-full w-full opacity-0 pointer-events-none resize-none overflow-hidden"
           />
 
-          <div className="font-mono text-sm sm:text-[15px] leading-[1.9] tracking-[0.01em] flex flex-wrap gap-x-[0.45em] gap-y-2">
-            {metrics.words.map((word) => {
+          <div
+            lang="en"
+            className="font-mono text-sm sm:text-[15px] leading-[2.05] tracking-[0.01em] text-left [word-spacing:-0.08em] max-w-full break-normal"
+          >
+            {metrics.words.map((word, wordIdx) => {
               const wordHasError = word.isCompleted && !word.isExactMatch;
-              return (
-                <span
-                  key={word.index}
-                  className={cn(
-                    'inline-flex items-baseline',
-                    wordHasError && 'underline decoration-rose-500 decoration-2 underline-offset-4'
-                  )}
-                >
-                  {word.target.split('').map((expectedChar, charIdx) => {
-                    const hasTypedChar = charIdx < word.typed.length;
-                    const typedChar = word.typed[charIdx];
-                    const isCorrect = hasTypedChar && typedChar === expectedChar;
-                    const isCaretHere =
-                      word.isActive &&
-                      ((word.typed.length === charIdx && word.extraChars.length === 0) ||
-                        (typedText === '' && word.index === 0 && charIdx === 0));
+              const isLastWord = wordIdx === metrics.words.length - 1;
+              const extraCharsList = word.extraChars ? word.extraChars.split('') : [];
 
-                    return (
-                      <span
-                        key={charIdx}
-                        className={cn(
-                          'relative',
-                          !hasTypedChar && 'text-muted-foreground/75',
-                          hasTypedChar && isCorrect && 'text-emerald-600 dark:text-emerald-400',
-                          hasTypedChar &&
-                            !isCorrect &&
-                            'text-rose-600 dark:text-rose-400 bg-rose-500/15 rounded-[2px]',
-                          isCaretHere &&
-                            (isFocused
-                              ? 'before:content-[""] before:absolute before:-left-[1px] before:top-[3px] before:bottom-[3px] before:w-[2px] before:bg-foreground before:animate-pulse'
-                              : 'before:content-[""] before:absolute before:-left-[1px] before:top-[3px] before:bottom-[3px] before:w-[2px] before:bg-muted-foreground/60')
-                        )}
-                      >
-                        {expectedChar}
-                      </span>
-                    );
-                  })}
-                  {word.extraChars && (
-                    <span className="text-rose-600 dark:text-rose-400 bg-rose-500/20 rounded-[2px] px-[1px]">
-                      {word.extraChars}
+              return (
+                <React.Fragment key={word.index}>
+                  <span
+                    className={cn(
+                      'inline',
+                      wordHasError && 'underline decoration-rose-500 decoration-2 underline-offset-4'
+                    )}
+                  >
+                    <span className="inline whitespace-nowrap">
+                      {word.target.split('').map((expectedChar, charIdx) => {
+                        const hasTypedChar = charIdx < word.typed.length;
+                        const typedChar = word.typed[charIdx];
+                        const isCorrect = hasTypedChar && typedChar === expectedChar;
+                        const isCaretBeforeChar =
+                          word.isActive &&
+                          word.extraChars.length === 0 &&
+                          (word.typed.length === charIdx ||
+                            (typedText === '' && word.index === 0 && charIdx === 0));
+                        const isCaretAfterTargetEnd =
+                          word.isActive &&
+                          word.extraChars.length === 0 &&
+                          word.typed.length === word.target.length &&
+                          charIdx === word.target.length - 1;
+
+                        return (
+                          <span
+                            key={charIdx}
+                            className={cn(
+                              'relative',
+                              !hasTypedChar && 'text-muted-foreground/75',
+                              hasTypedChar && isCorrect && 'text-emerald-600 dark:text-emerald-400',
+                              hasTypedChar &&
+                                !isCorrect &&
+                                'text-rose-600 dark:text-rose-400 bg-rose-500/15 rounded-[2px]',
+                              isCaretBeforeChar &&
+                                (isFocused
+                                  ? 'before:content-[""] before:absolute before:-left-[1px] before:top-[2px] before:bottom-[2px] before:w-[2px] before:bg-foreground before:animate-pulse'
+                                  : 'before:content-[""] before:absolute before:-left-[1px] before:top-[2px] before:bottom-[2px] before:w-[2px] before:bg-muted-foreground/60'),
+                              isCaretAfterTargetEnd &&
+                                (isFocused
+                                  ? 'after:content-[""] after:absolute after:-right-[1px] after:top-[2px] after:bottom-[2px] after:w-[2px] after:bg-foreground after:animate-pulse'
+                                  : 'after:content-[""] after:absolute after:-right-[1px] after:top-[2px] after:bottom-[2px] after:w-[2px] after:bg-muted-foreground/60')
+                            )}
+                          >
+                            {expectedChar}
+                          </span>
+                        );
+                      })}
                     </span>
-                  )}
-                  {word.isActive && word.typed.length >= word.target.length && (
-                    <span
-                      className={cn(
-                        'inline-block w-[2px] h-[1.05em] align-middle ml-[1px]',
-                        isFocused ? 'bg-foreground animate-pulse' : 'bg-muted-foreground/60'
-                      )}
-                    />
-                  )}
-                </span>
+                    {extraCharsList.length > 0 && (
+                      <span className="inline whitespace-normal break-all">
+                        {extraCharsList.map((extraChar, extraIdx) => {
+                          const isCaretAtExtraEnd =
+                            word.isActive && extraIdx === extraCharsList.length - 1;
+                          return (
+                            <React.Fragment key={`extra-${extraIdx}`}>
+                              <wbr />
+                              <span
+                                className={cn(
+                                  'relative inline text-rose-600 dark:text-rose-400 bg-rose-500/20 rounded-[2px]',
+                                  isCaretAtExtraEnd &&
+                                    (isFocused
+                                      ? 'after:content-[""] after:absolute after:-right-[1px] after:top-[2px] after:bottom-[2px] after:w-[2px] after:bg-foreground after:animate-pulse'
+                                      : 'after:content-[""] after:absolute after:-right-[1px] after:top-[2px] after:bottom-[2px] after:w-[2px] after:bg-muted-foreground/60')
+                                )}
+                              >
+                                {extraChar}
+                              </span>
+                            </React.Fragment>
+                          );
+                        })}
+                      </span>
+                    )}
+                  </span>
+                  {!isLastWord && ' '}
+                </React.Fragment>
               );
             })}
           </div>
@@ -509,11 +566,13 @@ function Cd1CopyPasteAndWpmLab() {
             <span>
               {metrics.isComplete
                 ? 'Run complete — press Enter or Reset to test again'
-                : isFocused
-                  ? 'Keyboard active · Backspace fixes words · Copy-paste disabled'
-                  : hasStarted
-                    ? 'Paused focus — click box to resume typing'
-                    : 'Click anywhere in this box and start typing directly on your keyboard'}
+                : wordOverflowCapped
+                  ? `Word error limit (${MAX_EXTRA_CHARS_PER_WORD} extra chars) reached — press Backspace to fix or Space for next word`
+                  : isFocused
+                    ? 'Keyboard active · Backspace fixes words · Copy-paste disabled'
+                    : hasStarted
+                      ? 'Paused focus — click box to resume typing'
+                      : 'Click anywhere in this box and start typing directly on your keyboard'}
             </span>
             <span className="tabular-nums">
               {metrics.correctWords}/{metrics.totalTargetWords} words clean
