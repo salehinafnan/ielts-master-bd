@@ -1,4 +1,4 @@
-# IELTS Master BD 🇧🇩
+# IELTS Master BD
 
 > **A high-fidelity Computer-Delivered IELTS (CD-IELTS) simulator and AI-powered preparation platform tailored for Bangladeshi candidates.**
 
