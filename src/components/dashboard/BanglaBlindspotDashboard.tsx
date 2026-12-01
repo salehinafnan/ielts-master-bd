@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { useAcademyStore } from '@/store/useAcademyStore';
+import { useAcademyStore, useAcademyHydrated } from '@/store/useAcademyStore';
 import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
 import { StudentPerformanceMetrics } from '@/lib/ielts-metrics';
 import { Card } from '@/components/ui/card';
@@ -26,6 +26,7 @@ interface BanglaBlindspotDashboardProps {
 export default function BanglaBlindspotDashboard({
   metrics,
 }: BanglaBlindspotDashboardProps) {
+  const academyHydrated = useAcademyHydrated();
   const completedLessons = useAcademyStore((state) => state.completedLessons);
   const xp = useAcademyStore((state) => state.xp);
   const streakDays = useAcademyStore((state) => state.streakDays);
@@ -34,8 +35,10 @@ export default function BanglaBlindspotDashboard({
   const recordDailyActivity = useAcademyStore((state) => state.recordDailyActivity);
 
   useEffect(() => {
-    recordDailyActivity();
-  }, [recordDailyActivity]);
+    if (academyHydrated) {
+      recordDailyActivity();
+    }
+  }, [academyHydrated, recordDailyActivity]);
 
   const {
     currentOverallBand,

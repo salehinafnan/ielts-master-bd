@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import { QuestionItem } from '@/lib/types';
 import { extractOptionToken } from '@/lib/ielts-scoring';
 import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
@@ -18,7 +18,7 @@ function getOptionValue(opt: string): string {
   return match ? match[1] : trimmed;
 }
 
-export function QuestionRenderer({
+export const QuestionRenderer = React.memo(function QuestionRenderer({
   question,
   questionNumber,
   isActive = false,
@@ -32,9 +32,12 @@ export function QuestionRenderer({
   const theme = INSPERA_CONTRAST_THEMES[examContrast];
   const sizeTokens = INSPERA_TEXT_SIZES[examTextSize];
 
-  const handleSelectOption = (val: string) => {
-    setAnswer(questionNumber, val);
-  };
+  const handleSelectOption = useCallback(
+    (val: string) => {
+      setAnswer(questionNumber, val);
+    },
+    [questionNumber, setAnswer]
+  );
 
   const renderInputControl = () => {
     switch (question.category) {
@@ -238,4 +241,4 @@ export function QuestionRenderer({
       </div>
     </div>
   );
-}
+});

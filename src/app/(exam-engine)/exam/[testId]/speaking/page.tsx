@@ -89,6 +89,55 @@ interface BrowserSpeechRecognition {
 
 type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
 
+function SpeakingCountdownBadge({
+  durationSeconds,
+  onExpire,
+  variant,
+}: {
+  durationSeconds: number;
+  onExpire: () => void;
+  variant: 'amber' | 'emerald';
+}) {
+  const [secondsLeft, setSecondsLeft] = useState<number>(durationSeconds);
+  const onExpireRef = useRef(onExpire);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
+
+  useEffect(() => {
+    let remaining = durationSeconds;
+    const interval = window.setInterval(() => {
+      remaining -= 1;
+      const clamped = Math.max(0, remaining);
+      setSecondsLeft(clamped);
+      if (clamped <= 0) {
+        window.clearInterval(interval);
+        onExpireRef.current();
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [durationSeconds]);
+
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = secondsLeft % 60;
+  const colorClasses =
+    variant === 'amber'
+      ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+
+  return (
+    <div
+      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono tabular-nums text-sm font-semibold ${colorClasses}`}
+    >
+      <Clock className="h-3.5 w-3.5" />
+      <span>
+        {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+      </span>
+    </div>
+  );
+}
+
 const DEFAULT_CONTENT: SpeakingContent = {
   part1: {
     topic: 'Hometown & Daily Routine',
@@ -153,8 +202,6 @@ function SpeakingExamContent() {
 
   // Question Iterators & Timers
   const [currentQIndex, setCurrentQIndex] = useState<number>(0);
-  const [prepSecondsLeft, setPrepSecondsLeft] = useState<number>(60);
-  const [speakSecondsLeft, setSpeakSecondsLeft] = useState<number>(120);
   const [prepNotes, setPrepNotes] = useState<string>('');
 
   // Audio & Speech Recognition State
@@ -186,10 +233,6 @@ function SpeakingExamContent() {
   const activeStreamRef = useRef<MediaStream | null>(null);
   const currentResponseRef = useRef<string>('');
   const interimTranscriptRef = useRef<string>('');
-
-  // Timer callback refs so effects stay dependency-clean
-  const part2SpeakStartRef = useRef<() => void>(() => {});
-  const part2FinishRef = useRef<() => void>(() => {});
 
   const revokeAllBlobUrls = useCallback(() => {
     for (const url of blobUrlsRef.current) {
@@ -487,7 +530,6 @@ function SpeakingExamContent() {
       });
     } else {
       setPhase('PART_2_PREP');
-      setPrepSecondsLeft(60);
       speakText(
         'Thank you. That is the end of Part 1. Now, we will move on to Part 2. You will have one minute to prepare your notes, then you will speak for two minutes.'
       );
@@ -496,7 +538,6 @@ function SpeakingExamContent() {
 
   const handleStartPart2Speaking = () => {
     setPhase('PART_2_SPEAK');
-    setSpeakSecondsLeft(120);
     setCurrentResponse('');
     setInterimTranscript('');
 
@@ -531,41 +572,6 @@ function SpeakingExamContent() {
       }
     );
   };
-
-  useEffect(() => {
-    part2SpeakStartRef.current = handleStartPart2Speaking;
-    part2FinishRef.current = () => {
-      void handleFinishPart2();
-    };
-  });
-
-  useEffect(() => {
-    if (phase !== 'PART_2_PREP') return;
-    let remaining = 60;
-    const interval = setInterval(() => {
-      remaining -= 1;
-      setPrepSecondsLeft(Math.max(0, remaining));
-      if (remaining <= 0) {
-        clearInterval(interval);
-        part2SpeakStartRef.current();
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== 'PART_2_SPEAK') return;
-    let remaining = 120;
-    const interval = setInterval(() => {
-      remaining -= 1;
-      setSpeakSecondsLeft(Math.max(0, remaining));
-      if (remaining <= 0) {
-        clearInterval(interval);
-        part2FinishRef.current();
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [phase]);
 
   const handleNextPart3Question = async () => {
     const audioUrl = await stopRecording();
@@ -960,10 +966,12 @@ function SpeakingExamContent() {
                 <Badge variant="warning" className="font-mono uppercase tracking-wider text-[11px]">
                   Part 2 · Preparation Time (1 Minute)
                 </Badge>
-                <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono tabular-nums text-sm font-semibold text-amber-700 dark:text-amber-300">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>00:{String(prepSecondsLeft).padStart(2, '0')}</span>
-                </div>
+                <SpeakingCountdownBadge
+                  key="part2-prep-timer"
+                  durationSeconds={60}
+                  variant="amber"
+                  onExpire={handleStartPart2Speaking}
+                />
               </div>
 
               <Card>
@@ -1027,13 +1035,14 @@ function SpeakingExamContent() {
                 <Badge variant="success" className="font-mono uppercase tracking-wider text-[11px]">
                   Part 2 · Long Turn Speaking
                 </Badge>
-                <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono tabular-nums text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>
-                    {Math.floor(speakSecondsLeft / 60)}:
-                    {String(speakSecondsLeft % 60).padStart(2, '0')}
-                  </span>
-                </div>
+                <SpeakingCountdownBadge
+                  key="part2-speak-timer"
+                  durationSeconds={120}
+                  variant="emerald"
+                  onExpire={() => {
+                    void handleFinishPart2();
+                  }}
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

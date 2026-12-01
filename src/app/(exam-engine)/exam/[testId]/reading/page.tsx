@@ -1,9 +1,14 @@
 'use client';
 
-import React, { useEffect, useState, useMemo, useTransition } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
-import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
+import {
+  useExamStore,
+  ensureExamStoreRehydrated,
+  ExamContrast,
+  ExamTextSize,
+} from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { InsperaFooter } from '@/components/exam/InsperaFooter';
 import { HighlightableText } from '@/components/exam/HighlightableText';
@@ -29,7 +34,6 @@ function ReadingExamContent() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
-  const answers = useExamStore((state) => state.answers);
   const initExam = useExamStore((state) => state.initExam);
   const resetExam = useExamStore((state) => state.resetExam);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
@@ -46,7 +50,10 @@ function ReadingExamContent() {
       try {
         setLoading(true);
         setErrorMsg(null);
-        const res = await fetch(`/api/tests/${testId}`);
+        const [res] = await Promise.all([
+          fetch(`/api/tests/${testId}`),
+          ensureExamStoreRehydrated(),
+        ]);
         const data = await res.json();
 
         if (res.status === 403) {
@@ -108,46 +115,53 @@ function ReadingExamContent() {
     });
   }, [content]);
 
-  const handleNavigate = (qNum: number) => {
-    setCurrentQuestion(qNum);
-    setMobileViewPane('questions');
+  const handleNavigate = useCallback(
+    (qNum: number) => {
+      setCurrentQuestion(qNum);
+      setMobileViewPane('questions');
 
-    if (content?.sections) {
-      const secIdx = content.sections.findIndex((sec) =>
-        sec.questions.some((q) => q.questionNumber === qNum)
-      );
-      if (secIdx !== -1 && secIdx !== activeSectionIdx) {
-        setActiveSectionIdx(secIdx);
+      if (content?.sections) {
+        const secIdx = content.sections.findIndex((sec) =>
+          sec.questions.some((q) => q.questionNumber === qNum)
+        );
+        if (secIdx !== -1 && secIdx !== activeSectionIdx) {
+          setActiveSectionIdx(secIdx);
+        }
       }
-    }
 
-    setTimeout(() => {
-      const elem = document.getElementById(`question-${qNum}`);
-      if (elem) {
-        elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        const elem = document.getElementById(`question-${qNum}`);
+        if (elem) {
+          elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 60);
+    },
+    [content, activeSectionIdx]
+  );
+
+  const handleSelectSection = useCallback(
+    (secIdx: number) => {
+      setActiveSectionIdx(secIdx);
+      const sec = content?.sections?.[secIdx];
+      const firstQ = sec?.questions?.[0]?.questionNumber;
+      if (firstQ) {
+        setCurrentQuestion(firstQ);
       }
-    }, 60);
-  };
+    },
+    [content]
+  );
 
-  const handleSelectSection = (secIdx: number) => {
-    setActiveSectionIdx(secIdx);
-    const sec = content?.sections?.[secIdx];
-    const firstQ = sec?.questions?.[0]?.questionNumber;
-    if (firstQ) {
-      setCurrentQuestion(firstQ);
-    }
-  };
-
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
+      const currentAnswers = useExamStore.getState().answers;
       const res = await fetch('/api/grade-objective', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           testId,
-          userAnswers: answers,
+          userAnswers: currentAnswers,
           moduleType: 'reading',
         }),
       });
@@ -166,7 +180,7 @@ function ReadingExamContent() {
       appToast.error('Submission Error', msg);
       setIsSubmitting(false);
     }
-  };
+  }, [isSubmitting, testId, resetExam, router]);
 
   if (loading) {
     return (

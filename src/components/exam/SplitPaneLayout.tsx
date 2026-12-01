@@ -16,7 +16,7 @@ interface SplitPaneLayoutProps {
   maxLeftPercent?: number;
 }
 
-export function SplitPaneLayout({
+export const SplitPaneLayout = React.memo(function SplitPaneLayout({
   leftPane,
   rightPane,
   mobileView,
@@ -125,4 +125,4 @@ export function SplitPaneLayout({
       </section>
     </main>
   );
-}
+});

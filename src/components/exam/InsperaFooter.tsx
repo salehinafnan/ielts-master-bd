@@ -3,7 +3,7 @@
 import React from 'react';
 import { Flag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useExamStore, ExamContrast } from '@/store/useExamStore';
-import { INSPERA_CONTRAST_THEMES } from '@/components/exam/inspera-theme';
+import { INSPERA_CONTRAST_THEMES, InsperaThemeTokens } from '@/components/exam/inspera-theme';
 
 export interface SectionRange {
   start: number;
@@ -18,19 +18,59 @@ interface InsperaFooterProps {
   onNavigate: (questionNumber: number) => void;
 }
 
-export function InsperaFooter({
+const QuestionPaletteButton = React.memo(function QuestionPaletteButton({
+  qNum,
+  isActive,
+  onNavigate,
+  theme,
+}: {
+  qNum: number;
+  isActive: boolean;
+  onNavigate: (questionNumber: number) => void;
+  theme: InsperaThemeTokens;
+}) {
+  const isAnswered = useExamStore((state) => Boolean(state.answers[qNum] && state.answers[qNum].trim() !== ''));
+  const isFlagged = useExamStore((state) => state.flaggedQuestions.includes(qNum));
+
+  let stateClasses = theme.paletteIdle;
+  if (isActive) {
+    stateClasses = theme.paletteCurrent;
+  } else if (isAnswered) {
+    stateClasses = theme.paletteAnswered;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onNavigate(qNum)}
+      className={`relative w-7 h-7 sm:w-[30px] sm:h-[30px] rounded-[3px] text-[11px] sm:text-xs tabular-nums transition-colors flex items-center justify-center shrink-0 cursor-pointer ${stateClasses}`}
+      title={`Question ${qNum}${isFlagged ? ' (Flagged for review)' : ''}`}
+      aria-label={`Question ${qNum}`}
+      aria-current={isActive ? 'step' : undefined}
+    >
+      {qNum}
+      {isFlagged && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border border-white"
+        />
+      )}
+    </button>
+  );
+});
+
+export const InsperaFooter = React.memo(function InsperaFooter({
   totalQuestions,
   sections,
   currentQuestion,
   onNavigate,
 }: InsperaFooterProps) {
-  const answers = useExamStore((state) => state.answers);
-  const flaggedQuestions = useExamStore((state) => state.flaggedQuestions);
+  const isCurrentFlagged = useExamStore((state) =>
+    state.flaggedQuestions.includes(currentQuestion)
+  );
   const toggleFlag = useExamStore((state) => state.toggleFlag);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
   const theme = INSPERA_CONTRAST_THEMES[examContrast];
-
-  const isCurrentFlagged = flaggedQuestions.includes(currentQuestion);
 
   return (
     <footer
@@ -74,38 +114,15 @@ export function InsperaFooter({
               {Array.from(
                 { length: Math.max(0, section.end - section.start + 1) },
                 (_, i) => section.start + i
-              ).map((qNum) => {
-                const isAnswered = Boolean(answers[qNum] && answers[qNum].trim() !== '');
-                const isFlagged = flaggedQuestions.includes(qNum);
-                const isActive = currentQuestion === qNum;
-
-                let stateClasses = theme.paletteIdle;
-                if (isActive) {
-                  stateClasses = theme.paletteCurrent;
-                } else if (isAnswered) {
-                  stateClasses = theme.paletteAnswered;
-                }
-
-                return (
-                  <button
-                    key={qNum}
-                    type="button"
-                    onClick={() => onNavigate(qNum)}
-                    className={`relative w-7 h-7 sm:w-[30px] sm:h-[30px] rounded-[3px] text-[11px] sm:text-xs tabular-nums transition-colors flex items-center justify-center shrink-0 cursor-pointer ${stateClasses}`}
-                    title={`Question ${qNum}${isFlagged ? ' (Flagged for review)' : ''}`}
-                    aria-label={`Question ${qNum}`}
-                    aria-current={isActive ? 'step' : undefined}
-                  >
-                    {qNum}
-                    {isFlagged && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border border-white"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+              ).map((qNum) => (
+                <QuestionPaletteButton
+                  key={qNum}
+                  qNum={qNum}
+                  isActive={currentQuestion === qNum}
+                  onNavigate={onNavigate}
+                  theme={theme}
+                />
+              ))}
             </div>
           </div>
         ))}
@@ -138,4 +155,4 @@ export function InsperaFooter({
       </div>
     </footer>
   );
-}
+});

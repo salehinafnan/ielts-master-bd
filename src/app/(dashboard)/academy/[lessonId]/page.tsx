@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
-import { useAcademyStore } from '@/store/useAcademyStore';
+import { useAcademyStore, useAcademyHydrated } from '@/store/useAcademyStore';
 import { InteractiveLabs } from '@/components/academy/InteractiveLabs';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +46,7 @@ function AcademyLessonSprintContent() {
   const lesson = ACADEMY_LESSONS[lessonIndex];
   const nextLesson = ACADEMY_LESSONS[lessonIndex + 1] || null;
 
+  const academyHydrated = useAcademyHydrated();
   const completedLessons = useAcademyStore((state) => state.completedLessons);
   const markStepReached = useAcademyStore((state) => state.markStepReached);
   const completeLesson = useAcademyStore((state) => state.completeLesson);
@@ -55,10 +56,10 @@ function AcademyLessonSprintContent() {
   const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
 
   useEffect(() => {
-    if (lesson) {
+    if (academyHydrated && lesson) {
       markStepReached(lesson.id, activeStep);
     }
-  }, [lesson, activeStep, markStepReached]);
+  }, [academyHydrated, lesson, activeStep, markStepReached]);
 
   if (!lesson) {
     return (

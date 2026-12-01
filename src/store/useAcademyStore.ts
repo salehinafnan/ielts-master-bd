@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -125,6 +126,39 @@ export const useAcademyStore = create<AcademyState>()(
     }),
     {
       name: 'ielts-academy-progress',
+      skipHydration: true,
     }
   )
 );
+
+function subscribeAcademyHydration(callback: () => void) {
+  return useAcademyStore.persist.onFinishHydration(callback);
+}
+
+function getAcademyHydratedSnapshot() {
+  return useAcademyStore.persist.hasHydrated();
+}
+
+function getAcademyServerSnapshot() {
+  return false;
+}
+
+/**
+ * Triggers client localStorage rehydration without SSR mismatches and returns
+ * whether persisted academy progress is ready for read/write actions.
+ */
+export function useAcademyHydrated(): boolean {
+  const hydrated = useSyncExternalStore(
+    subscribeAcademyHydration,
+    getAcademyHydratedSnapshot,
+    getAcademyServerSnapshot
+  );
+
+  useEffect(() => {
+    if (!useAcademyStore.persist.hasHydrated()) {
+      void useAcademyStore.persist.rehydrate();
+    }
+  }, []);
+
+  return hydrated;
+}

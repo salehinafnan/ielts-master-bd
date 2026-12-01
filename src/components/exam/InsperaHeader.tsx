@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   EyeOff,
@@ -20,6 +20,7 @@ import {
   INSPERA_CONTRAST_THEMES,
   CONTRAST_LABELS,
   TEXT_SIZE_LABELS,
+  InsperaThemeTokens,
 } from '@/components/exam/inspera-theme';
 
 interface InsperaHeaderProps {
@@ -31,7 +32,110 @@ interface InsperaHeaderProps {
   showReviewButton?: boolean;
 }
 
-export function InsperaHeader({
+let sharedClockMs = 0;
+let sharedClockTimer: ReturnType<typeof setInterval> | null = null;
+const clockListeners = new Set<() => void>();
+
+function subscribeExamClock(callback: () => void) {
+  if (clockListeners.size === 0) {
+    sharedClockMs = Date.now();
+    sharedClockTimer = setInterval(() => {
+      sharedClockMs = Date.now();
+      clockListeners.forEach((listener) => listener());
+    }, 1000);
+  }
+  clockListeners.add(callback);
+  return () => {
+    clockListeners.delete(callback);
+    if (clockListeners.size === 0 && sharedClockTimer !== null) {
+      clearInterval(sharedClockTimer);
+      sharedClockTimer = null;
+    }
+  };
+}
+
+function getExamClockSnapshot() {
+  return sharedClockMs;
+}
+
+function getExamClockServerSnapshot() {
+  return 0;
+}
+
+const ExamClock = React.memo(function ExamClock({
+  theme,
+  onExpire,
+}: {
+  theme: InsperaThemeTokens;
+  onExpire?: () => void;
+}) {
+  const activeTestId = useExamStore((state) => state.activeTestId);
+  const examEndsAt = useExamStore((state) => state.examEndsAt);
+  const nowMs = useSyncExternalStore(
+    subscribeExamClock,
+    getExamClockSnapshot,
+    getExamClockServerSnapshot
+  );
+
+  const hasAutoSubmittedRef = useRef(false);
+  const onExpireRef = useRef(onExpire);
+  const prevSessionKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
+
+  const sessionKey = activeTestId && examEndsAt ? `${activeTestId}:${examEndsAt}` : null;
+  useEffect(() => {
+    if (prevSessionKeyRef.current !== sessionKey) {
+      prevSessionKeyRef.current = sessionKey;
+      hasAutoSubmittedRef.current = false;
+    }
+  }, [sessionKey]);
+
+  const isClockReady = nowMs > 0 && examEndsAt !== null;
+  const remainingSeconds = isClockReady
+    ? Math.max(0, Math.ceil((examEndsAt - nowMs) / 1000))
+    : 0;
+
+  useEffect(() => {
+    if (
+      activeTestId &&
+      isClockReady &&
+      remainingSeconds === 0 &&
+      !hasAutoSubmittedRef.current
+    ) {
+      hasAutoSubmittedRef.current = true;
+      onExpireRef.current?.();
+    }
+  }, [activeTestId, isClockReady, remainingSeconds]);
+
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds % 60;
+  const formattedTime = isClockReady
+    ? `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+    : '--:--';
+  const isTimeCritical = isClockReady && remainingSeconds > 0 && remainingSeconds <= 300;
+
+  return (
+    <div className="flex items-center justify-center shrink-0">
+      <div
+        className={`px-2.5 sm:px-3.5 py-1 rounded-[4px] border font-mono tabular-nums flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-wider ${
+          isTimeCritical ? `${theme.timerCritical} animate-pulse` : theme.timerNormal
+        }`}
+        aria-label={`Time remaining: ${formattedTime}`}
+      >
+        <Clock className="w-3.5 h-3.5 shrink-0" />
+        <span>{formattedTime}</span>
+        <span className={`hidden lg:inline text-[11px] font-sans font-normal ${theme.mutedText}`}>
+          left
+        </span>
+      </div>
+    </div>
+  );
+});
+
+export const InsperaHeader = React.memo(function InsperaHeader({
   testTitle,
   totalQuestions = 40,
   onSubmit,
@@ -40,11 +144,6 @@ export function InsperaHeader({
   showReviewButton = true,
 }: InsperaHeaderProps) {
   const router = useRouter();
-  const remainingSeconds = useExamStore((state) => state.remainingSeconds);
-  const activeTestId = useExamStore((state) => state.activeTestId);
-  const tickTimer = useExamStore((state) => state.tickTimer);
-  const answers = useExamStore((state) => state.answers);
-  const flaggedQuestions = useExamStore((state) => state.flaggedQuestions);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
   const examTextSize: ExamTextSize = useExamStore((state) => state.examTextSize ?? 'standard');
   const setExamContrast = useExamStore((state) => state.setExamContrast);
@@ -58,27 +157,7 @@ export function InsperaHeader({
   const [isExitOpen, setIsExitOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const hasAutoSubmittedRef = useRef(false);
   const settingsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      tickTimer();
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [tickTimer]);
-
-  useEffect(() => {
-    if (
-      activeTestId &&
-      remainingSeconds === 0 &&
-      !hasAutoSubmittedRef.current &&
-      onSubmit
-    ) {
-      hasAutoSubmittedRef.current = true;
-      onSubmit();
-    }
-  }, [activeTestId, remainingSeconds, onSubmit]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -102,20 +181,6 @@ export function InsperaHeader({
       window.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
-
-  const minutes = Math.floor(remainingSeconds / 60);
-  const seconds = remainingSeconds % 60;
-  const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  const isTimeCritical = remainingSeconds > 0 && remainingSeconds <= 300;
-
-  const unansweredQuestions: number[] = [];
-  for (let i = 1; i <= totalQuestions; i++) {
-    if (!answers[i] || answers[i].trim() === '') {
-      unansweredQuestions.push(i);
-    }
-  }
-
-  const activeFlagged = flaggedQuestions.filter((q) => q <= totalQuestions);
 
   return (
     <>
@@ -144,21 +209,8 @@ export function InsperaHeader({
           </div>
         </div>
 
-        {/* Center: Official Centered Countdown Clock */}
-        <div className="flex items-center justify-center shrink-0">
-          <div
-            className={`px-2.5 sm:px-3.5 py-1 rounded-[4px] border font-mono tabular-nums flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-wider ${
-              isTimeCritical ? `${theme.timerCritical} animate-pulse` : theme.timerNormal
-            }`}
-            aria-label={`Time remaining: ${formattedTime}`}
-          >
-            <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span>{formattedTime}</span>
-            <span className={`hidden lg:inline text-[11px] font-sans font-normal ${theme.mutedText}`}>
-              left
-            </span>
-          </div>
-        </div>
+        {/* Center: Official Isolated Countdown Clock */}
+        <ExamClock theme={theme} onExpire={onSubmit} />
 
         {/* Right: Settings, Help, Hide, optional Review, Submit */}
         <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0">
@@ -415,193 +467,261 @@ export function InsperaHeader({
         </div>
       )}
 
-      {/* REVIEW OVERVIEW PALETTE MODAL */}
+      {/* REVIEW OVERVIEW PALETTE MODAL (Mounted only when open) */}
       {isReviewModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Question review overview"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
-        >
-          <div
-            className={`rounded-[6px] max-w-2xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[85vh] ${theme.modal}`}
-          >
-            <div className={`flex items-center justify-between pb-3 border-b ${theme.border}`}>
-              <h3 className="text-base font-bold flex items-center gap-2">
-                <ListChecks className="w-4 h-4" />
-                Question Palette &amp; Review Overview
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsReviewModalOpen(false)}
-                className={`p-1 rounded ${theme.mutedText}`}
-                aria-label="Close overview"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className={`flex flex-wrap items-center gap-4 py-3 text-xs border-b ${theme.border} ${theme.mutedText}`}>
-              <span className="flex items-center gap-1.5">
-                <span className={`w-3 h-3 rounded-[2px] inline-block ${theme.paletteAnswered}`} />
-                Answered ({totalQuestions - unansweredQuestions.length})
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className={`w-3 h-3 rounded-[2px] inline-block ${theme.paletteIdle}`} />
-                Unanswered ({unansweredQuestions.length})
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-                Flagged ({activeFlagged.length})
-              </span>
-            </div>
-
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 py-4 overflow-y-auto flex-1">
-              {Array.from({ length: totalQuestions }, (_, i) => i + 1).map((qNum) => {
-                const isAnswered = Boolean(answers[qNum] && answers[qNum].trim() !== '');
-                const isFlagged = flaggedQuestions.includes(qNum);
-
-                return (
-                  <button
-                    key={qNum}
-                    type="button"
-                    onClick={() => {
-                      if (onNavigate) onNavigate(qNum);
-                      setIsReviewModalOpen(false);
-                    }}
-                    className={`relative h-9 rounded-[4px] text-xs tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
-                      isAnswered ? theme.paletteAnswered : theme.paletteIdle
-                    }`}
-                  >
-                    {qNum}
-                    {isFlagged && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border border-white" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className={`pt-3 border-t flex justify-end ${theme.border}`}>
-              <button
-                type="button"
-                onClick={() => setIsReviewModalOpen(false)}
-                className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-medium cursor-pointer ${theme.secondaryButton}`}
-              >
-                Back to Test
-              </button>
-            </div>
-          </div>
-        </div>
+        <ExamOverviewModal
+          theme={theme}
+          totalQuestions={totalQuestions}
+          onNavigate={onNavigate}
+          onClose={() => setIsReviewModalOpen(false)}
+        />
       )}
 
-      {/* CONFIRM SUBMISSION MODAL */}
+      {/* CONFIRM SUBMISSION MODAL (Mounted only when open) */}
       {isSubmitModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm test submission"
-          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
-        >
-          <div className={`rounded-[6px] max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 ${theme.modal}`}>
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-              <h3 className="text-base sm:text-lg font-bold">Confirm Test Submission</h3>
-            </div>
-
-            <div className={`space-y-2 text-xs sm:text-sm p-3.5 rounded-[4px] tabular-nums ${theme.cardMuted}`}>
-              <div className="flex justify-between items-center">
-                <span>Total Questions / Tasks:</span>
-                <span className="font-semibold">{totalQuestions}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>Completed:</span>
-                <span className="font-semibold text-emerald-700">
-                  {totalQuestions - unansweredQuestions.length}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>Unanswered:</span>
-                <span className={`font-semibold ${unansweredQuestions.length > 0 ? 'text-amber-700' : ''}`}>
-                  {unansweredQuestions.length}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>Flagged for Review:</span>
-                <span className={`font-semibold ${activeFlagged.length > 0 ? 'text-amber-700' : ''}`}>
-                  {activeFlagged.length}
-                </span>
-              </div>
-            </div>
-
-            {unansweredQuestions.length > 0 && onNavigate && (
-              <div className="space-y-1.5">
-                <span className={`text-xs font-medium ${theme.mutedText}`}>
-                  Unanswered items (select to jump):
-                </span>
-                <div className={`flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
-                  {unansweredQuestions.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(q);
-                        setIsSubmitModalOpen(false);
-                      }}
-                      className={`px-2 py-0.5 rounded-[3px] text-xs tabular-nums cursor-pointer ${theme.secondaryButton}`}
-                    >
-                      Q{q}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeFlagged.length > 0 && onNavigate && (
-              <div className="space-y-1.5">
-                <span className={`text-xs font-medium flex items-center gap-1 ${theme.mutedText}`}>
-                  <Flag className="w-3.5 h-3.5 text-amber-600" /> Flagged items:
-                </span>
-                <div className={`flex flex-wrap gap-1.5 max-h-20 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
-                  {activeFlagged.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(q);
-                        setIsSubmitModalOpen(false);
-                      }}
-                      className="px-2 py-0.5 rounded-[3px] text-xs tabular-nums bg-amber-100 border border-amber-400 text-amber-950 hover:bg-amber-200 cursor-pointer"
-                    >
-                      Q{q}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className={`flex items-center justify-end gap-2 pt-3 border-t ${theme.border}`}>
-              <button
-                type="button"
-                onClick={() => setIsSubmitModalOpen(false)}
-                className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${theme.secondaryButton}`}
-              >
-                Return to Test
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSubmitModalOpen(false);
-                  if (onSubmit) onSubmit();
-                }}
-                className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${theme.accentButton}`}
-              >
-                Confirm &amp; Submit
-              </button>
-            </div>
-          </div>
-        </div>
+        <ExamSubmitModal
+          theme={theme}
+          totalQuestions={totalQuestions}
+          onNavigate={onNavigate}
+          onSubmit={onSubmit}
+          onClose={() => setIsSubmitModalOpen(false)}
+        />
       )}
     </>
+  );
+});
+
+function ExamOverviewModal({
+  theme,
+  totalQuestions,
+  onNavigate,
+  onClose,
+}: {
+  theme: InsperaThemeTokens;
+  totalQuestions: number;
+  onNavigate?: (questionNumber: number) => void;
+  onClose: () => void;
+}) {
+  const answers = useExamStore((state) => state.answers);
+  const flaggedQuestions = useExamStore((state) => state.flaggedQuestions);
+
+  let answeredCount = 0;
+  for (let i = 1; i <= totalQuestions; i++) {
+    if (answers[i] && answers[i].trim() !== '') {
+      answeredCount++;
+    }
+  }
+  const unansweredCount = totalQuestions - answeredCount;
+  const activeFlaggedCount = flaggedQuestions.filter((q) => q <= totalQuestions).length;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Question review overview"
+      className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+    >
+      <div
+        className={`rounded-[6px] max-w-2xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[85vh] ${theme.modal}`}
+      >
+        <div className={`flex items-center justify-between pb-3 border-b ${theme.border}`}>
+          <h3 className="text-base font-bold flex items-center gap-2">
+            <ListChecks className="w-4 h-4" />
+            Question Palette &amp; Review Overview
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`p-1 rounded ${theme.mutedText}`}
+            aria-label="Close overview"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className={`flex flex-wrap items-center gap-4 py-3 text-xs border-b ${theme.border} ${theme.mutedText}`}>
+          <span className="flex items-center gap-1.5">
+            <span className={`w-3 h-3 rounded-[2px] inline-block ${theme.paletteAnswered}`} />
+            Answered ({answeredCount})
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className={`w-3 h-3 rounded-[2px] inline-block ${theme.paletteIdle}`} />
+            Unanswered ({unansweredCount})
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+            Flagged ({activeFlaggedCount})
+          </span>
+        </div>
+
+        <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 py-4 overflow-y-auto flex-1">
+          {Array.from({ length: totalQuestions }, (_, i) => i + 1).map((qNum) => {
+            const isAnswered = Boolean(answers[qNum] && answers[qNum].trim() !== '');
+            const isFlagged = flaggedQuestions.includes(qNum);
+
+            return (
+              <button
+                key={qNum}
+                type="button"
+                onClick={() => {
+                  if (onNavigate) onNavigate(qNum);
+                  onClose();
+                }}
+                className={`relative h-9 rounded-[4px] text-xs tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
+                  isAnswered ? theme.paletteAnswered : theme.paletteIdle
+                }`}
+              >
+                {qNum}
+                {isFlagged && (
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border border-white" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={`pt-3 border-t flex justify-end ${theme.border}`}>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-medium cursor-pointer ${theme.secondaryButton}`}
+          >
+            Back to Test
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExamSubmitModal({
+  theme,
+  totalQuestions,
+  onNavigate,
+  onSubmit,
+  onClose,
+}: {
+  theme: InsperaThemeTokens;
+  totalQuestions: number;
+  onNavigate?: (questionNumber: number) => void;
+  onSubmit?: () => void;
+  onClose: () => void;
+}) {
+  const answers = useExamStore((state) => state.answers);
+  const flaggedQuestions = useExamStore((state) => state.flaggedQuestions);
+
+  const unansweredQuestions: number[] = [];
+  for (let i = 1; i <= totalQuestions; i++) {
+    if (!answers[i] || answers[i].trim() === '') {
+      unansweredQuestions.push(i);
+    }
+  }
+  const activeFlagged = flaggedQuestions.filter((q) => q <= totalQuestions);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Confirm test submission"
+      className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+    >
+      <div className={`rounded-[6px] max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 ${theme.modal}`}>
+        <div className="flex items-center gap-2.5">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+          <h3 className="text-base sm:text-lg font-bold">Confirm Test Submission</h3>
+        </div>
+
+        <div className={`space-y-2 text-xs sm:text-sm p-3.5 rounded-[4px] tabular-nums ${theme.cardMuted}`}>
+          <div className="flex justify-between items-center">
+            <span>Total Questions / Tasks:</span>
+            <span className="font-semibold">{totalQuestions}</span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span>Completed:</span>
+            <span className="font-semibold text-emerald-700">
+              {totalQuestions - unansweredQuestions.length}
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span>Unanswered:</span>
+            <span className={`font-semibold ${unansweredQuestions.length > 0 ? 'text-amber-700' : ''}`}>
+              {unansweredQuestions.length}
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span>Flagged for Review:</span>
+            <span className={`font-semibold ${activeFlagged.length > 0 ? 'text-amber-700' : ''}`}>
+              {activeFlagged.length}
+            </span>
+          </div>
+        </div>
+
+        {unansweredQuestions.length > 0 && onNavigate && (
+          <div className="space-y-1.5">
+            <span className={`text-xs font-medium ${theme.mutedText}`}>
+              Unanswered items (select to jump):
+            </span>
+            <div className={`flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
+              {unansweredQuestions.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    onNavigate(q);
+                    onClose();
+                  }}
+                  className={`px-2 py-0.5 rounded-[3px] text-xs tabular-nums cursor-pointer ${theme.secondaryButton}`}
+                >
+                  Q{q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeFlagged.length > 0 && onNavigate && (
+          <div className="space-y-1.5">
+            <span className={`text-xs font-medium flex items-center gap-1 ${theme.mutedText}`}>
+              <Flag className="w-3.5 h-3.5 text-amber-600" /> Flagged items:
+            </span>
+            <div className={`flex flex-wrap gap-1.5 max-h-20 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
+              {activeFlagged.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    onNavigate(q);
+                    onClose();
+                  }}
+                  className="px-2 py-0.5 rounded-[3px] text-xs tabular-nums bg-amber-100 border border-amber-400 text-amber-950 hover:bg-amber-200 cursor-pointer"
+                >
+                  Q{q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className={`flex items-center justify-end gap-2 pt-3 border-t ${theme.border}`}>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${theme.secondaryButton}`}
+          >
+            Return to Test
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              if (onSubmit) onSubmit();
+            }}
+            className={`px-4 py-1.5 rounded-[4px] text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${theme.accentButton}`}
+          >
+            Confirm &amp; Submit
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

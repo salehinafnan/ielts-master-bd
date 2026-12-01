@@ -1,14 +1,23 @@
 'use client';
 
-import React, { useEffect, useState, useRef, useMemo, useTransition } from 'react';
+import React, { useEffect, useState, useRef, useMemo, useCallback, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
-import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
+import {
+  useExamStore,
+  ensureExamStoreRehydrated,
+  ExamContrast,
+  ExamTextSize,
+} from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { InsperaFooter } from '@/components/exam/InsperaFooter';
 import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
-import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import {
+  INSPERA_CONTRAST_THEMES,
+  INSPERA_TEXT_SIZES,
+  InsperaThemeTokens,
+} from '@/components/exam/inspera-theme';
 import { sanitizePassageHtml } from '@/lib/sanitize-html';
 import { appToast } from '@/components/ui/toast';
 import {
@@ -22,6 +31,144 @@ import {
   ChevronRight,
   ChevronLeft,
 } from 'lucide-react';
+
+const ListeningAudioBar = React.memo(function ListeningAudioBar({
+  audioUrl,
+  theme,
+}: {
+  audioUrl: string | null;
+  theme: InsperaThemeTokens;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const lastTimeRef = useRef<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [volume, setVolume] = useState<number>(1);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(0);
+
+  const handleTimeUpdate = () => {
+    if (audioRef.current) {
+      lastTimeRef.current = audioRef.current.currentTime;
+      setCurrentTime(audioRef.current.currentTime);
+    }
+  };
+
+  const handleSeeking = () => {
+    if (audioRef.current) {
+      const delta = Math.abs(audioRef.current.currentTime - lastTimeRef.current);
+      if (delta > 0.5) {
+        audioRef.current.currentTime = lastTimeRef.current;
+      }
+    }
+  };
+
+  const togglePlayPause = () => {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      audioRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          appToast.error('Audio Playback Unavailable', 'Unable to start audio track in this browser.');
+        });
+    }
+  };
+
+  const handleVolumeChange = (newVolume: number) => {
+    setVolume(newVolume);
+    if (audioRef.current) {
+      audioRef.current.volume = newVolume;
+    }
+  };
+
+  const formatAudioTime = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = Math.floor(sec % 60);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+
+  return (
+    <div
+      className={`px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 ${theme.audioBar}`}
+    >
+      {audioUrl ? (
+        <audio
+          ref={audioRef}
+          src={audioUrl}
+          onTimeUpdate={handleTimeUpdate}
+          onSeeking={handleSeeking}
+          onLoadedMetadata={() => {
+            if (audioRef.current) setDuration(audioRef.current.duration);
+          }}
+          onEnded={() => setIsPlaying(false)}
+          preload="metadata"
+        />
+      ) : null}
+
+      <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
+        <button
+          type="button"
+          onClick={togglePlayPause}
+          disabled={!audioUrl}
+          aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+          className={`w-8 h-8 rounded-[4px] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer ${theme.accentButton}`}
+        >
+          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+        </button>
+
+        <div className="font-mono tabular-nums text-xs shrink-0">
+          <span className="font-semibold">{formatAudioTime(currentTime)}</span>
+          <span className={`mx-1 ${theme.mutedText}`}>/</span>
+          <span className={theme.mutedText}>{formatAudioTime(duration || 0)}</span>
+        </div>
+
+        {/* Read-only locked progress indicator (no seeking allowed) */}
+        <div
+          aria-hidden="true"
+          className={`hidden sm:block flex-1 h-1.5 rounded-full overflow-hidden border ${theme.border} bg-black/10`}
+        >
+          <div
+            className="h-full bg-[#0052cc] transition-[width] duration-200"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </div>
+
+      <div
+        className={`hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[4px] font-medium ${theme.cardMuted}`}
+      >
+        <Lock className="w-3 h-3 text-amber-600" />
+        <span>CD-IELTS Mode: Seeking Locked</span>
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => handleVolumeChange(volume === 0 ? 1 : 0)}
+          aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
+          className={`p-1 rounded cursor-pointer ${theme.mutedText}`}
+        >
+          {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={volume}
+          onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+          aria-label="Audio volume"
+          className="w-16 sm:w-24 h-1.5 rounded-lg cursor-pointer accent-[#0052cc]"
+        />
+      </div>
+    </div>
+  );
+});
 
 function ListeningExamContent() {
   const params = useParams();
@@ -38,15 +185,6 @@ function ListeningExamContent() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
-  // Audio player state
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const lastTimeRef = useRef<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [volume, setVolume] = useState<number>(1);
-  const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(0);
-
-  const answers = useExamStore((state) => state.answers);
   const initExam = useExamStore((state) => state.initExam);
   const resetExam = useExamStore((state) => state.resetExam);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
@@ -63,7 +201,10 @@ function ListeningExamContent() {
       try {
         setLoading(true);
         setErrorMsg(null);
-        const res = await fetch(`/api/tests/${testId}`);
+        const [res] = await Promise.all([
+          fetch(`/api/tests/${testId}`),
+          ensureExamStoreRehydrated(),
+        ]);
         const data = await res.json();
 
         if (res.status === 403) {
@@ -126,88 +267,51 @@ function ListeningExamContent() {
     });
   }, [content]);
 
-  const handleTimeUpdate = () => {
-    if (audioRef.current) {
-      lastTimeRef.current = audioRef.current.currentTime;
-      setCurrentTime(audioRef.current.currentTime);
-    }
-  };
+  const handleNavigate = useCallback(
+    (qNum: number) => {
+      setCurrentQuestion(qNum);
 
-  const handleSeeking = () => {
-    if (audioRef.current) {
-      const delta = Math.abs(audioRef.current.currentTime - lastTimeRef.current);
-      if (delta > 0.5) {
-        audioRef.current.currentTime = lastTimeRef.current;
+      if (content?.sections) {
+        const secIdx = content.sections.findIndex((sec) =>
+          sec.questions.some((q) => q.questionNumber === qNum)
+        );
+        if (secIdx !== -1 && secIdx !== activeSectionIdx) {
+          setActiveSectionIdx(secIdx);
+        }
       }
-    }
-  };
 
-  const togglePlayPause = () => {
-    if (!audioRef.current) return;
-    if (isPlaying) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {
-          appToast.error('Audio Playback Unavailable', 'Unable to start audio track in this browser.');
-        });
-    }
-  };
+      setTimeout(() => {
+        const elem = document.getElementById(`question-${qNum}`);
+        if (elem) {
+          elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 60);
+    },
+    [content, activeSectionIdx]
+  );
 
-  const handleVolumeChange = (newVolume: number) => {
-    setVolume(newVolume);
-    if (audioRef.current) {
-      audioRef.current.volume = newVolume;
-    }
-  };
-
-  const formatAudioTime = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = Math.floor(sec % 60);
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
-
-  const handleNavigate = (qNum: number) => {
-    setCurrentQuestion(qNum);
-
-    if (content?.sections) {
-      const secIdx = content.sections.findIndex((sec) =>
-        sec.questions.some((q) => q.questionNumber === qNum)
-      );
-      if (secIdx !== -1 && secIdx !== activeSectionIdx) {
-        setActiveSectionIdx(secIdx);
+  const handleSelectPart = useCallback(
+    (idx: number) => {
+      setActiveSectionIdx(idx);
+      const firstQ = content?.sections?.[idx]?.questions?.[0]?.questionNumber;
+      if (firstQ) {
+        setCurrentQuestion(firstQ);
       }
-    }
+    },
+    [content]
+  );
 
-    setTimeout(() => {
-      const elem = document.getElementById(`question-${qNum}`);
-      if (elem) {
-        elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 60);
-  };
-
-  const handleSelectPart = (idx: number) => {
-    setActiveSectionIdx(idx);
-    const firstQ = content?.sections?.[idx]?.questions?.[0]?.questionNumber;
-    if (firstQ) {
-      setCurrentQuestion(firstQ);
-    }
-  };
-
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
+      const currentAnswers = useExamStore.getState().answers;
       const res = await fetch('/api/grade-objective', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           testId,
-          userAnswers: answers,
+          userAnswers: currentAnswers,
           moduleType: 'listening',
         }),
       });
@@ -226,7 +330,7 @@ function ListeningExamContent() {
       appToast.error('Submission Error', msg);
       setIsSubmitting(false);
     }
-  };
+  }, [isSubmitting, testId, resetExam, router]);
 
   if (loading) {
     return (
@@ -267,7 +371,6 @@ function ListeningExamContent() {
   const sections = content.sections || [];
   const currentSection = sections[activeSectionIdx] || sections[0];
   const currentRange = footerSections[activeSectionIdx];
-  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
     <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
@@ -281,80 +384,7 @@ function ListeningExamContent() {
       />
 
       {/* Clinical Inspera Audio Bar */}
-      <div
-        className={`px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 ${theme.audioBar}`}
-      >
-        {audioUrl ? (
-          <audio
-            ref={audioRef}
-            src={audioUrl}
-            onTimeUpdate={handleTimeUpdate}
-            onSeeking={handleSeeking}
-            onLoadedMetadata={() => {
-              if (audioRef.current) setDuration(audioRef.current.duration);
-            }}
-            onEnded={() => setIsPlaying(false)}
-            preload="auto"
-          />
-        ) : null}
-
-        <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
-          <button
-            type="button"
-            onClick={togglePlayPause}
-            disabled={!audioUrl}
-            aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-            className={`w-8 h-8 rounded-[4px] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer ${theme.accentButton}`}
-          >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-          </button>
-
-          <div className="font-mono tabular-nums text-xs shrink-0">
-            <span className="font-semibold">{formatAudioTime(currentTime)}</span>
-            <span className={`mx-1 ${theme.mutedText}`}>/</span>
-            <span className={theme.mutedText}>{formatAudioTime(duration || 0)}</span>
-          </div>
-
-          {/* Read-only locked progress indicator (no seeking allowed) */}
-          <div
-            aria-hidden="true"
-            className={`hidden sm:block flex-1 h-1.5 rounded-full overflow-hidden border ${theme.border} bg-black/10`}
-          >
-            <div
-              className="h-full bg-[#0052cc] transition-[width] duration-200"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div
-          className={`hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[4px] font-medium ${theme.cardMuted}`}
-        >
-          <Lock className="w-3 h-3 text-amber-600" />
-          <span>CD-IELTS Mode: Seeking Locked</span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleVolumeChange(volume === 0 ? 1 : 0)}
-            aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
-            className={`p-1 rounded cursor-pointer ${theme.mutedText}`}
-          >
-            {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={volume}
-            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-            aria-label="Audio volume"
-            className="w-16 sm:w-24 h-1.5 rounded-lg cursor-pointer accent-[#0052cc]"
-          />
-        </div>
-      </div>
+      <ListeningAudioBar audioUrl={audioUrl} theme={theme} />
 
       {/* Part 1–4 Switcher Sub-Bar (Synced with Bottom Palette) */}
       {sections.length > 0 && (

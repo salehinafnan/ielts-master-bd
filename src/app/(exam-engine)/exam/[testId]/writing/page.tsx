@@ -1,15 +1,32 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useDeferredValue,
+} from 'react';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
-import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
+import {
+  useExamStore,
+  ensureExamStoreRehydrated,
+  ExamContrast,
+  ExamTextSize,
+} from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { SplitPaneLayout } from '@/components/exam/SplitPaneLayout';
-import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import {
+  INSPERA_CONTRAST_THEMES,
+  INSPERA_TEXT_SIZES,
+  InsperaThemeTokens,
+  InsperaTextSizeTokens,
+} from '@/components/exam/inspera-theme';
 import { AIWritingEvaluation } from '@/lib/types';
-import { BANNED_CLICHES_DICTIONARY } from '@/lib/curriculum-data';
+import { BANNED_CLICHES_DICTIONARY } from '@/lib/banned-cliches';
 import { appToast } from '@/components/ui/toast';
 import {
   Sparkles,
@@ -89,7 +106,7 @@ function getWordCount(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
-function InternetAccessBarChart() {
+const InternetAccessBarChart = React.memo(function InternetAccessBarChart() {
   const chartData = [
     { country: 'USA', val2005: 60, val2015: 85 },
     { country: 'UK', val2005: 55, val2015: 90 },
@@ -170,7 +187,211 @@ function InternetAccessBarChart() {
       </div>
     </div>
   );
+});
+
+const TaskDraftIndicator = React.memo(function TaskDraftIndicator({
+  taskNumber,
+}: {
+  taskNumber: 1 | 2;
+}) {
+  const hasDraft = useExamStore((state) => Boolean(state.answers[taskNumber]?.trim()));
+  if (!hasDraft) return null;
+  return <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label={`Task ${taskNumber} drafted`} />;
+});
+
+const MobileWriteLabel = React.memo(function MobileWriteLabel({
+  activeTask,
+}: {
+  activeTask: 1 | 2;
+}) {
+  const wordCount = useExamStore((state) => getWordCount(state.answers[activeTask] || ''));
+  return <span>Write ({wordCount}w)</span>;
+});
+
+interface WritingEditorPaneProps {
+  activeTask: 1 | 2;
+  minWords: number;
+  isSubmitting: boolean;
+  submitError: string | null;
+  coachHintsEnabled: boolean;
+  theme: InsperaThemeTokens;
+  sizeTokens: InsperaTextSizeTokens;
+  flushRef: React.MutableRefObject<() => void>;
+  onRequestSubmit: () => void;
 }
+
+const WritingEditorPane = React.memo(function WritingEditorPane({
+  activeTask,
+  minWords,
+  isSubmitting,
+  submitError,
+  coachHintsEnabled,
+  theme,
+  sizeTokens,
+  flushRef,
+  onRequestSubmit,
+}: WritingEditorPaneProps) {
+  const [draft, setDraft] = useState<string>(
+    () => useExamStore.getState().answers[activeTask] || ''
+  );
+  const latestDraftRef = useRef<string>(draft);
+  const debounceTimerRef = useRef<number | null>(null);
+
+  const flushToStore = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (useExamStore.getState().answers[activeTask] !== latestDraftRef.current) {
+      useExamStore.getState().setAnswer(activeTask, latestDraftRef.current);
+    }
+  }, [activeTask]);
+
+  useEffect(() => {
+    flushRef.current = flushToStore;
+  }, [flushRef, flushToStore]);
+
+  useEffect(() => {
+    const handleBeforeUnload = () => flushToStore();
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      flushToStore();
+    };
+  }, [flushToStore]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const nextValue = e.target.value;
+    latestDraftRef.current = nextValue;
+    setDraft(nextValue);
+
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      useExamStore.getState().setAnswer(activeTask, latestDraftRef.current);
+    }, 350);
+  };
+
+  const deferredDraft = useDeferredValue(draft);
+  const wordCount = useMemo(() => getWordCount(draft), [draft]);
+
+  const detectedCliches = useMemo(() => {
+    if (!coachHintsEnabled || !deferredDraft) return [];
+    const lower = deferredDraft.toLowerCase();
+    return BANNED_CLICHES_DICTIONARY.filter((item) =>
+      lower.includes(item.phrase.toLowerCase())
+    );
+  }, [coachHintsEnabled, deferredDraft]);
+
+  let wordBadgeClass = 'border-rose-400 bg-rose-50 text-rose-800';
+  let wordStatusText = `${minWords - wordCount} words below minimum`;
+
+  if (wordCount >= minWords) {
+    wordBadgeClass = 'border-emerald-500 bg-emerald-50 text-emerald-800';
+    wordStatusText = 'Minimum word requirement satisfied';
+  } else if (wordCount >= minWords - 10) {
+    wordBadgeClass = 'border-amber-500 bg-amber-50 text-amber-800';
+    wordStatusText = `Almost there! ${minWords - wordCount} words to minimum`;
+  }
+
+  return (
+    <div className="h-full flex flex-col p-4 sm:p-6 md:p-8 min-h-0">
+      <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex items-center justify-between gap-2 pb-2">
+          <span className={`text-xs font-bold uppercase tracking-wider ${theme.mutedText}`}>
+            Your Response (Task {activeTask})
+          </span>
+          <span className={`text-[11px] ${theme.mutedText}`}>
+            Spell-check disabled (CD-IELTS standard) &bull; Auto-saved
+          </span>
+        </div>
+
+        <textarea
+          spellCheck={false}
+          autoComplete="off"
+          value={draft}
+          onChange={handleChange}
+          onBlur={flushToStore}
+          placeholder={`Type your IELTS Writing Task ${activeTask} response here...`}
+          className={`flex-1 w-full rounded-[4px] border p-4 sm:p-5 focus:outline-none resize-none font-sans select-text ${sizeTokens.passage} ${theme.input}`}
+        />
+
+        {/* Coach Hints Panel (strictly OFF by default; only rendered if toggled ON) */}
+        {coachHintsEnabled && detectedCliches.length > 0 && (
+          <div className="mt-2.5 rounded-[4px] border border-amber-500 bg-amber-50 p-3 text-xs text-amber-950 space-y-1.5">
+            <div className="font-bold flex items-center gap-1.5 text-amber-800">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Coach Hints: {detectedCliches.length} Memorized Cliché / L1 Error Detected
+              </span>
+            </div>
+            <div className="space-y-1">
+              {detectedCliches.map((item) => (
+                <div key={item.phrase} className="flex flex-wrap items-center gap-1.5">
+                  <span className="line-through text-rose-700 font-semibold">
+                    &ldquo;{item.phrase}&rdquo;
+                  </span>
+                  <span className="text-amber-700">→</span>
+                  <span className="text-emerald-800 font-bold">
+                    Use: &ldquo;{item.replacement}&rdquo;
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {coachHintsEnabled && detectedCliches.length === 0 && wordCount > 0 && (
+          <div className={`mt-2 px-3 py-1.5 rounded-[4px] text-[11px] flex items-center gap-1.5 ${theme.cardMuted}`}>
+            <Lightbulb className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>Coach Hints active: No memorized clichés or Bangla L1 prepositional errors detected.</span>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Word Counter & Submit Toolbar */}
+      <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5">
+          <div
+            className={`px-3 py-1.5 rounded-[4px] border text-xs font-bold tabular-nums uppercase tracking-wider ${wordBadgeClass}`}
+          >
+            Words: {wordCount} / {minWords} min
+          </div>
+          <span className={`text-xs ${theme.mutedText}`}>{wordStatusText}</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {submitError && (
+            <span className="text-xs text-rose-600 font-medium truncate max-w-xs">
+              {submitError}
+            </span>
+          )}
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={onRequestSubmit}
+            className={`w-full sm:w-auto px-4 py-2 rounded-[4px] font-semibold text-xs sm:text-sm disabled:opacity-50 flex items-center justify-center gap-2 transition-colors cursor-pointer ${theme.accentButton}`}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Grading with Examiner AI...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>Submit for AI Grading</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 function WritingExamContent() {
   const params = useParams();
@@ -192,15 +413,14 @@ function WritingExamContent() {
   // Upgrade prompt modal state
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
   const [upgradeMessage, setUpgradeMessage] = useState<string>('');
+  const [submittedWordCount, setSubmittedWordCount] = useState<number>(0);
 
   // AI Evaluation result state
   const [evaluation, setEvaluation] = useState<AIWritingEvaluation | null>(null);
   const [latestAttemptId, setLatestAttemptId] = useState<string | null>(null);
   const [isModelEssayOpen, setIsModelEssayOpen] = useState<boolean>(false);
 
-  // Zustand persistent exam store
-  const answers = useExamStore((state) => state.answers);
-  const setAnswer = useExamStore((state) => state.setAnswer);
+  const flushEditorRef = useRef<() => void>(() => {});
   const initExam = useExamStore((state) => state.initExam);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
   const examTextSize: ExamTextSize = useExamStore((state) => state.examTextSize ?? 'standard');
@@ -215,7 +435,10 @@ function WritingExamContent() {
     async function loadTest() {
       try {
         setLoading(true);
-        const res = await fetch(`/api/tests/${testId}`);
+        const [res] = await Promise.all([
+          fetch(`/api/tests/${testId}`),
+          ensureExamStoreRehydrated(),
+        ]);
 
         if (res.status === 403) {
           router.push('/pricing');
@@ -261,6 +484,7 @@ function WritingExamContent() {
       } catch (err: unknown) {
         console.error('Error loading writing test:', err);
         if (isMounted) {
+          await ensureExamStoreRehydrated();
           initExam(`${testId}:writing`, 3600);
         }
       } finally {
@@ -288,36 +512,12 @@ function WritingExamContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const currentEssay = answers[activeTask] || '';
   const currentMinWords = activeTask === 1 ? prompts.task1.minWords : prompts.task2.minWords;
-  const currentWordCount = useMemo(() => getWordCount(currentEssay), [currentEssay]);
-
-  // Live Banned Cliché & Bangla L1 Preposition Detector (only active when Coach Hints is toggled ON)
-  const detectedCliches = useMemo(() => {
-    if (!coachHintsEnabled || !currentEssay) return [];
-    const lower = currentEssay.toLowerCase();
-    return BANNED_CLICHES_DICTIONARY.filter((item) =>
-      lower.includes(item.phrase.toLowerCase())
-    );
-  }, [coachHintsEnabled, currentEssay]);
-
-  let wordBadgeClass = 'border-rose-400 bg-rose-50 text-rose-800';
-  let wordStatusText = `${currentMinWords - currentWordCount} words below minimum`;
-
-  if (currentWordCount >= currentMinWords) {
-    wordBadgeClass = 'border-emerald-500 bg-emerald-50 text-emerald-800';
-    wordStatusText = 'Minimum word requirement satisfied';
-  } else if (currentWordCount >= currentMinWords - 10) {
-    wordBadgeClass = 'border-amber-500 bg-amber-50 text-amber-800';
-    wordStatusText = `Almost there! ${currentMinWords - currentWordCount} words to minimum`;
-  }
-
-  const handleEssayChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setAnswer(activeTask, e.target.value);
-  };
 
   const performSubmission = useCallback(async () => {
-    if (!currentEssay || currentEssay.trim().length === 0) {
+    flushEditorRef.current();
+    const essay = useExamStore.getState().answers[activeTask] || '';
+    if (!essay || essay.trim().length === 0) {
       appToast.warning(
         'Essay Required',
         `Please write your essay for Task ${activeTask} before submitting.`
@@ -326,6 +526,7 @@ function WritingExamContent() {
     }
 
     try {
+      setSubmittedWordCount(getWordCount(essay));
       setIsSubmitting(true);
       setSubmitError(null);
 
@@ -337,7 +538,7 @@ function WritingExamContent() {
         body: JSON.stringify({
           testId,
           taskNumber: activeTask,
-          essay: currentEssay,
+          essay,
         }),
       });
 
@@ -369,10 +570,13 @@ function WritingExamContent() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [activeTask, currentEssay, testId]);
+  }, [activeTask, testId]);
 
-  const handleRequestSubmitGrading = () => {
-    if (!currentEssay || currentEssay.trim().length === 0) {
+  const handleRequestSubmitGrading = useCallback(() => {
+    flushEditorRef.current();
+    const essay = useExamStore.getState().answers[activeTask] || '';
+    const wc = getWordCount(essay);
+    if (!essay || essay.trim().length === 0) {
       appToast.warning(
         'Essay Required',
         `Please write your essay for Task ${activeTask} before submitting.`
@@ -380,13 +584,14 @@ function WritingExamContent() {
       return;
     }
 
-    if (currentWordCount < 25) {
+    setSubmittedWordCount(wc);
+    if (wc < 25) {
       setConfirmLowWordOpen(true);
       return;
     }
 
     void performSubmission();
-  };
+  }, [activeTask, performSubmission]);
 
   if (loading) {
     return (
@@ -462,98 +667,18 @@ function WritingExamContent() {
   );
 
   const editorRightPane = (
-    <div className="h-full flex flex-col p-4 sm:p-6 md:p-8 min-h-0">
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex items-center justify-between gap-2 pb-2">
-          <span className={`text-xs font-bold uppercase tracking-wider ${theme.mutedText}`}>
-            Your Response (Task {activeTask})
-          </span>
-          <span className={`text-[11px] ${theme.mutedText}`}>
-            Spell-check disabled (CD-IELTS standard) &bull; Auto-saved
-          </span>
-        </div>
-
-        <textarea
-          spellCheck={false}
-          autoComplete="off"
-          value={currentEssay}
-          onChange={handleEssayChange}
-          placeholder={`Type your IELTS Writing Task ${activeTask} response here...`}
-          className={`flex-1 w-full rounded-[4px] border p-4 sm:p-5 focus:outline-none resize-none font-sans select-text ${sizeTokens.passage} ${theme.input}`}
-        />
-
-        {/* Coach Hints Panel (strictly OFF by default; only rendered if toggled ON) */}
-        {coachHintsEnabled && detectedCliches.length > 0 && (
-          <div className="mt-2.5 rounded-[4px] border border-amber-500 bg-amber-50 p-3 text-xs text-amber-950 space-y-1.5">
-            <div className="font-bold flex items-center gap-1.5 text-amber-800">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                Coach Hints: {detectedCliches.length} Memorized Cliché / L1 Error Detected
-              </span>
-            </div>
-            <div className="space-y-1">
-              {detectedCliches.map((item) => (
-                <div key={item.phrase} className="flex flex-wrap items-center gap-1.5">
-                  <span className="line-through text-rose-700 font-semibold">
-                    &ldquo;{item.phrase}&rdquo;
-                  </span>
-                  <span className="text-amber-700">→</span>
-                  <span className="text-emerald-800 font-bold">
-                    Use: &ldquo;{item.replacement}&rdquo;
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {coachHintsEnabled && detectedCliches.length === 0 && currentWordCount > 0 && (
-          <div className={`mt-2 px-3 py-1.5 rounded-[4px] text-[11px] flex items-center gap-1.5 ${theme.cardMuted}`}>
-            <Lightbulb className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-            <span>Coach Hints active: No memorized clichés or Bangla L1 prepositional errors detected.</span>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Word Counter & Submit Toolbar */}
-      <div className="pt-3 sm:pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5">
-          <div
-            className={`px-3 py-1.5 rounded-[4px] border text-xs font-bold tabular-nums uppercase tracking-wider ${wordBadgeClass}`}
-          >
-            Words: {currentWordCount} / {currentMinWords} min
-          </div>
-          <span className={`text-xs ${theme.mutedText}`}>{wordStatusText}</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {submitError && (
-            <span className="text-xs text-rose-600 font-medium truncate max-w-xs">
-              {submitError}
-            </span>
-          )}
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleRequestSubmitGrading}
-            className={`w-full sm:w-auto px-4 py-2 rounded-[4px] font-semibold text-xs sm:text-sm disabled:opacity-50 flex items-center justify-center gap-2 transition-colors cursor-pointer ${theme.accentButton}`}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Grading with Examiner AI...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>Submit for AI Grading</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+    <WritingEditorPane
+      key={`${testId}:${activeTask}`}
+      activeTask={activeTask}
+      minWords={currentMinWords}
+      isSubmitting={isSubmitting}
+      submitError={submitError}
+      coachHintsEnabled={coachHintsEnabled}
+      theme={theme}
+      sizeTokens={sizeTokens}
+      flushRef={flushEditorRef}
+      onRequestSubmit={handleRequestSubmitGrading}
+    />
   );
 
   return (
@@ -577,6 +702,7 @@ function WritingExamContent() {
             <button
               type="button"
               onClick={() => {
+                flushEditorRef.current();
                 setActiveTask(1);
                 setEvaluation(null);
               }}
@@ -586,14 +712,13 @@ function WritingExamContent() {
             >
               <PenTool className="w-3.5 h-3.5" />
               <span>Task 1 (150w)</span>
-              {answers[1] && answers[1].trim().length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label="Task 1 drafted" />
-              )}
+              <TaskDraftIndicator taskNumber={1} />
             </button>
 
             <button
               type="button"
               onClick={() => {
+                flushEditorRef.current();
                 setActiveTask(2);
                 setEvaluation(null);
               }}
@@ -603,9 +728,7 @@ function WritingExamContent() {
             >
               <PenTool className="w-3.5 h-3.5" />
               <span>Task 2 (250w)</span>
-              {answers[2] && answers[2].trim().length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500" aria-label="Task 2 drafted" />
-              )}
+              <TaskDraftIndicator taskNumber={2} />
             </button>
           </div>
 
@@ -655,13 +778,16 @@ function WritingExamContent() {
               </button>
               <button
                 type="button"
-                onClick={() => setMobilePane('editor')}
+                onClick={() => {
+                  flushEditorRef.current();
+                  setMobilePane('editor');
+                }}
                 className={`flex items-center justify-center gap-1 rounded-[4px] px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${
                   mobilePane === 'editor' ? theme.activeTab : theme.idleTab
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Write ({currentWordCount}w)</span>
+                <MobileWriteLabel activeTask={activeTask} />
               </button>
             </div>
           </div>
@@ -683,7 +809,7 @@ function WritingExamContent() {
                   Writing Task {activeTask} Evaluation Report
                 </h1>
                 <p className={`text-xs sm:text-sm tabular-nums ${theme.mutedText}`}>
-                  Words Submitted: <strong>{currentWordCount}</strong> &bull; Recommended Minimum:{' '}
+                  Words Submitted: <strong>{submittedWordCount}</strong> &bull; Recommended Minimum:{' '}
                   <strong>{currentMinWords}</strong>
                 </p>
               </div>
@@ -909,7 +1035,7 @@ function WritingExamContent() {
               <div className="space-y-1">
                 <h3 className="text-base font-bold">Essay Under Minimum Word Count</h3>
                 <p className={`text-xs sm:text-sm leading-relaxed tabular-nums ${theme.mutedText}`}>
-                  Your Task {activeTask} response is currently <strong>{currentWordCount} words</strong>. IELTS requires at least <strong>{currentMinWords} words</strong> to avoid a Task Achievement penalty. Submit for AI grading anyway?
+                  Your Task {activeTask} response is currently <strong>{submittedWordCount} words</strong>. IELTS requires at least <strong>{currentMinWords} words</strong> to avoid a Task Achievement penalty. Submit for AI grading anyway?
                 </p>
               </div>
             </div>

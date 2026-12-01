@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
-import { useAcademyStore } from '@/store/useAcademyStore';
+import { useAcademyStore, useAcademyHydrated } from '@/store/useAcademyStore';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function AcademyCatalogPage() {
+  const academyHydrated = useAcademyHydrated();
   const completedLessons = useAcademyStore((state) => state.completedLessons);
   const lessonScores = useAcademyStore((state) => state.lessonScores);
   const xp = useAcademyStore((state) => state.xp);
@@ -30,8 +31,10 @@ export default function AcademyCatalogPage() {
   const recordDailyActivity = useAcademyStore((state) => state.recordDailyActivity);
 
   useEffect(() => {
-    recordDailyActivity();
-  }, [recordDailyActivity]);
+    if (academyHydrated) {
+      recordDailyActivity();
+    }
+  }, [academyHydrated, recordDailyActivity]);
 
   return (
     <div className="space-y-6 sm:space-y-8">

@@ -13,7 +13,6 @@ export interface ExamState {
   flaggedQuestions: number[];
   highlights: Record<string, string[]>;
   notes: Record<string, StickyNoteItem[]>;
-  remainingSeconds: number;
   examEndsAt: number | null;
   examContrast: ExamContrast;
   examTextSize: ExamTextSize;
@@ -25,7 +24,6 @@ export interface ExamState {
   removeNote: (paragraphId: string, noteId: string) => void;
   setExamContrast: (contrast: ExamContrast) => void;
   setExamTextSize: (size: ExamTextSize) => void;
-  tickTimer: () => void;
   resetExam: () => void;
   initExam: (testId: string, totalSeconds: number) => void;
 }
@@ -38,7 +36,6 @@ export const useExamStore = create<ExamState>()(
       flaggedQuestions: [],
       highlights: {},
       notes: {},
-      remainingSeconds: 0,
       examEndsAt: null,
       examContrast: 'white',
       examTextSize: 'standard',
@@ -98,16 +95,6 @@ export const useExamStore = create<ExamState>()(
         }),
       setExamContrast: (contrast) => set({ examContrast: contrast }),
       setExamTextSize: (size) => set({ examTextSize: size }),
-      tickTimer: () =>
-        set((state) => {
-          if (state.examEndsAt) {
-            const diffSec = Math.max(0, Math.ceil((state.examEndsAt - Date.now()) / 1000));
-            return { remainingSeconds: diffSec };
-          }
-          return {
-            remainingSeconds: state.remainingSeconds > 0 ? state.remainingSeconds - 1 : 0,
-          };
-        }),
       resetExam: () =>
         set({
           activeTestId: null,
@@ -115,23 +102,15 @@ export const useExamStore = create<ExamState>()(
           flaggedQuestions: [],
           highlights: {},
           notes: {},
-          remainingSeconds: 0,
           examEndsAt: null,
         }),
       initExam: (testId, totalSeconds) =>
         set((state) => {
-          if (state.activeTestId === testId && state.remainingSeconds > 0) {
-            const endsAt = state.examEndsAt || Date.now() + state.remainingSeconds * 1000;
-            const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-            return {
-              ...state,
-              examEndsAt: endsAt,
-              remainingSeconds: remaining,
-            };
+          if (state.activeTestId === testId && state.examEndsAt !== null && state.examEndsAt > Date.now()) {
+            return state;
           }
           return {
             activeTestId: testId,
-            remainingSeconds: totalSeconds,
             examEndsAt: Date.now() + totalSeconds * 1000,
             answers: {},
             flaggedQuestions: [],
@@ -142,6 +121,34 @@ export const useExamStore = create<ExamState>()(
     }),
     {
       name: 'ielts-active-exam',
+      skipHydration: true,
+      partialize: (state) => ({
+        activeTestId: state.activeTestId,
+        answers: state.answers,
+        flaggedQuestions: state.flaggedQuestions,
+        highlights: state.highlights,
+        notes: state.notes,
+        examEndsAt: state.examEndsAt,
+        examContrast: state.examContrast,
+        examTextSize: state.examTextSize,
+      }),
     }
   )
 );
+
+/**
+ * Resolves once persisted exam state has hydrated on the client so initExam
+ * never overwrites in-progress answers or active examEndsAt deadlines.
+ */
+export function ensureExamStoreRehydrated(): Promise<void> {
+  if (typeof window === 'undefined' || useExamStore.persist.hasHydrated()) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const unsub = useExamStore.persist.onFinishHydration(() => {
+      unsub();
+      resolve();
+    });
+    void useExamStore.persist.rehydrate();
+  });
+}
