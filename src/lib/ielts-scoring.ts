@@ -201,6 +201,20 @@ function cleanAnswer(val: string): string {
   return val.trim().toLowerCase().replace(/[.,]+$/, '').trim();
 }
 
+function normalizeMultiAnswerTokens(val: string): string[] | null {
+  if (!val.includes(',') && !val.includes('/')) {
+    return null;
+  }
+  const parts = val
+    .split(/[,/]+/)
+    .map((p) => extractOptionToken(p))
+    .filter(Boolean);
+  if (parts.length < 2) {
+    return null;
+  }
+  return Array.from(new Set(parts)).sort();
+}
+
 export function extractOptionToken(val: string): string {
   const trimmed = val.trim();
   const match = trimmed.match(/^([A-Za-z]{1,4})\s*[.):-]\s+.+$/);
@@ -220,16 +234,37 @@ export function checkObjectiveAnswer(userAnswer: string, acceptableAnswers: stri
   }
 
   const userToken = extractOptionToken(userAnswer);
+  const userMulti = normalizeMultiAnswerTokens(userAnswer);
+
+  if (userMulti && acceptableAnswers.length > 1) {
+    const normalizedAcceptables = Array.from(
+      new Set(acceptableAnswers.map((a) => extractOptionToken(a)).filter(Boolean))
+    ).sort();
+    if (
+      normalizedAcceptables.length === userMulti.length &&
+      normalizedAcceptables.every((tok, idx) => tok === userMulti[idx])
+    ) {
+      return true;
+    }
+  }
 
   return acceptableAnswers.some((acceptable) => {
     const cleanedAcc = cleanAnswer(acceptable);
     const accToken = extractOptionToken(acceptable);
-    return (
+    if (
       cleanedAcc === cleanedUser ||
       accToken === userToken ||
       cleanedAcc === userToken ||
       accToken === cleanedUser
-    );
+    ) {
+      return true;
+    }
+
+    const accMulti = normalizeMultiAnswerTokens(acceptable);
+    if (userMulti && accMulti && userMulti.length === accMulti.length) {
+      return userMulti.every((tok, idx) => tok === accMulti[idx]);
+    }
+    return false;
   });
 }
 

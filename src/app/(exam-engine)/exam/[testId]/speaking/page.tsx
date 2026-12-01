@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { AISpeakingEvaluation } from '@/lib/types';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -181,32 +180,54 @@ function SpeakingExamContent() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const blobUrlsRef = useRef<string[]>([]);
+  const speechFallbackTimerRef = useRef<number | null>(null);
   const isRecordingRef = useRef<boolean>(false);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const currentResponseRef = useRef<string>('');
+  const interimTranscriptRef = useRef<string>('');
 
   // Timer callback refs so effects stay dependency-clean
   const part2SpeakStartRef = useRef<() => void>(() => {});
   const part2FinishRef = useRef<() => void>(() => {});
+
+  const revokeAllBlobUrls = useCallback(() => {
+    for (const url of blobUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    blobUrlsRef.current = [];
+  }, []);
+
+  const clearSpeechTimer = useCallback(() => {
+    if (speechFallbackTimerRef.current !== null) {
+      window.clearTimeout(speechFallbackTimerRef.current);
+      speechFallbackTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     currentResponseRef.current = currentResponse;
   }, [currentResponse]);
 
   useEffect(() => {
+    interimTranscriptRef.current = interimTranscript;
+  }, [interimTranscript]);
+
+  useEffect(() => {
+    let active = true;
+
     async function loadTest() {
       try {
         setLoading(true);
-        const supabase = createClient();
-        const { data, error } = await supabase
-          .from('tests')
-          .select('id, title, content_json')
-          .eq('id', testId)
-          .maybeSingle();
+        const res = await fetch(`/api/tests/${testId}`);
 
-        if (error) {
-          console.warn('Could not load test from database, using official defaults:', error.message);
+        if (res.status === 403) {
+          router.push('/pricing');
+          return;
         }
+
+        const data = res.ok ? await res.json() : null;
+        if (!active) return;
 
         if (data?.title) {
           setTestTitle(data.title);
@@ -221,14 +242,18 @@ function SpeakingExamContent() {
       } catch (err) {
         console.error('Error fetching speaking test:', err);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadTest();
 
     return () => {
+      active = false;
       isRecordingRef.current = false;
+      clearSpeechTimer();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -248,13 +273,16 @@ function SpeakingExamContent() {
         activeStreamRef.current.getTracks().forEach((track) => track.stop());
         activeStreamRef.current = null;
       }
+      revokeAllBlobUrls();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, [testId]);
+  }, [testId, router, revokeAllBlobUrls, clearSpeechTimer]);
 
   const speakText = (text: string, onEnd?: () => void) => {
+    clearSpeechTimer();
+
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       if (onEnd) onEnd();
       return;
@@ -265,29 +293,42 @@ function SpeakingExamContent() {
     utterance.rate = 0.95;
     utterance.lang = 'en-GB';
 
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find(
-      (v) =>
-        v.lang === 'en-GB' ||
-        v.name.includes('British') ||
-        v.name.includes('UK') ||
-        v.lang.startsWith('en')
-    );
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
-    }
+    const assignPreferredVoice = () => {
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = voices.find(
+        (v) =>
+          v.lang === 'en-GB' ||
+          v.name.includes('British') ||
+          v.name.includes('UK') ||
+          v.lang.startsWith('en')
+      );
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+    };
+    assignPreferredVoice();
+
+    let settled = false;
+    const settleSpeech = () => {
+      if (settled) return;
+      settled = true;
+      clearSpeechTimer();
+      setIsExaminerSpeaking(false);
+      if (onEnd) onEnd();
+    };
+
+    const wordEstimateMs = Math.max(3000, Math.min(14000, text.split(/\s+/).length * 480));
+    speechFallbackTimerRef.current = window.setTimeout(settleSpeech, wordEstimateMs);
 
     setIsExaminerSpeaking(true);
-    utterance.onend = () => {
-      setIsExaminerSpeaking(false);
-      if (onEnd) onEnd();
-    };
-    utterance.onerror = () => {
-      setIsExaminerSpeaking(false);
-      if (onEnd) onEnd();
-    };
+    utterance.onend = settleSpeech;
+    utterance.onerror = settleSpeech;
 
-    window.speechSynthesis.speak(utterance);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      settleSpeech();
+    }
   };
 
   const startRecording = async () => {
@@ -368,11 +409,15 @@ function SpeakingExamContent() {
     }
   };
 
+  const getCombinedSpokenTranscript = () =>
+    [currentResponseRef.current.trim(), interimTranscriptRef.current.trim()]
+      .filter(Boolean)
+      .join(' ');
+
   const stopRecording = (): Promise<string | undefined> => {
     return new Promise((resolve) => {
       isRecordingRef.current = false;
       setIsMicActive(false);
-      setInterimTranscript('');
 
       if (recognitionRef.current) {
         try {
@@ -388,6 +433,7 @@ function SpeakingExamContent() {
           if (audioChunksRef.current.length > 0) {
             const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
             const url = URL.createObjectURL(blob);
+            blobUrlsRef.current.push(url);
             resolve(url);
           } else {
             resolve(undefined);
@@ -401,10 +447,14 @@ function SpeakingExamContent() {
   };
 
   const handleStartExam = () => {
+    revokeAllBlobUrls();
     setPhase('PART_1');
     setCurrentQIndex(0);
     setCurrentResponse('');
+    setInterimTranscript('');
+    setPrepNotes('');
     setSegments([]);
+    setAttemptId(null);
 
     const q1 = content.part1.questions[0];
     speakText(`Let's start with Part 1. ${q1}`, () => {
@@ -414,12 +464,14 @@ function SpeakingExamContent() {
 
   const handleNextPart1Question = async () => {
     const audioUrl = await stopRecording();
+    const spokenText = getCombinedSpokenTranscript();
+    setInterimTranscript('');
     const currentQText = content.part1.questions[currentQIndex];
 
     const newSegment: SpokenSegment = {
       part: 'Part 1: Introduction & Interview',
       question: currentQText,
-      response: currentResponse.trim(),
+      response: spokenText,
       audioUrl,
     };
 
@@ -446,6 +498,7 @@ function SpeakingExamContent() {
     setPhase('PART_2_SPEAK');
     setSpeakSecondsLeft(120);
     setCurrentResponse('');
+    setInterimTranscript('');
 
     speakText('Your preparation time is up. Please begin speaking now.', () => {
       startRecording();
@@ -453,8 +506,9 @@ function SpeakingExamContent() {
   };
 
   const handleFinishPart2 = async () => {
-    const capturedResponse = currentResponseRef.current.trim();
     const audioUrl = await stopRecording();
+    const capturedResponse = getCombinedSpokenTranscript();
+    setInterimTranscript('');
     const cueCard = content.part2.cueCard;
 
     const newSegment: SpokenSegment = {
@@ -515,12 +569,14 @@ function SpeakingExamContent() {
 
   const handleNextPart3Question = async () => {
     const audioUrl = await stopRecording();
+    const spokenText = getCombinedSpokenTranscript();
+    setInterimTranscript('');
     const currentQText = content.part3.questions[currentQIndex];
 
     const newSegment: SpokenSegment = {
       part: 'Part 3: Two-way Discussion',
       question: currentQText,
-      response: currentResponse.trim(),
+      response: spokenText,
       audioUrl,
     };
 
@@ -1380,7 +1436,14 @@ function SpeakingExamContent() {
                     type="button"
                     variant="outline"
                     onClick={() => {
+                      revokeAllBlobUrls();
                       setEvaluation(null);
+                      setAttemptId(null);
+                      setPrepNotes('');
+                      setSegments([]);
+                      setCurrentQIndex(0);
+                      setCurrentResponse('');
+                      setInterimTranscript('');
                       setPhase('INTRO');
                     }}
                   >

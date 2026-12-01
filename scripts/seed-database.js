@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
@@ -66,7 +67,7 @@ async function runSeed() {
 
   console.log('Seeding tests into public.tests...');
   for (const test of tests) {
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('tests')
       .upsert(test, { onConflict: 'id' })
       .select();
@@ -79,6 +80,9 @@ async function runSeed() {
   }
 
   const { data: allTests, error: fetchErr } = await supabase.from('tests').select('id, title, module_type');
+  if (fetchErr) {
+    console.error('Error listing seeded tests:', fetchErr);
+  }
   console.log('\nCurrent tests in database:', allTests);
 }
 

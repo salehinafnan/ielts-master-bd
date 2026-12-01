@@ -1,6 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { isSubscriptionActive } from '@/lib/utils';
+
+interface RawQuestion {
+  questionNumber?: number;
+  category?: string;
+  promptText?: string;
+  options?: string[];
+  [key: string]: unknown;
+}
+
+interface RawSection {
+  sectionNumber?: number;
+  title?: string;
+  passageHtml?: string;
+  audioTimestampStart?: number;
+  questions?: RawQuestion[];
+  [key: string]: unknown;
+}
+
+interface RawTestContent {
+  sections?: RawSection[];
+  [key: string]: unknown;
+}
 
 export async function GET(
   _req: NextRequest,
@@ -19,23 +42,25 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data: test, error: testError } = await supabase
-      .from('tests')
-      .select('id, title, test_category, module_type, is_premium, audio_url, content_json')
-      .eq('id', testId)
-      .single();
+    const adminDb = createAdminClient();
+    const [{ data: test, error: testError }, { data: profile }] = await Promise.all([
+      adminDb
+        .from('tests')
+        .select('id, title, test_category, module_type, is_premium, audio_url, content_json')
+        .eq('id', testId)
+        .maybeSingle(),
+      supabase
+        .from('profiles')
+        .select('subscription_tier, subscription_expires_at, role')
+        .eq('id', user.id)
+        .maybeSingle(),
+    ]);
 
     if (testError || !test) {
       return NextResponse.json({ error: 'Test not found' }, { status: 404 });
     }
 
     if (test.is_premium) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('subscription_tier, subscription_expires_at, role')
-        .eq('id', user.id)
-        .maybeSingle();
-
       const hasAccess = profile?.role === 'admin' || isSubscriptionActive(profile);
       if (!hasAccess) {
         return NextResponse.json(
@@ -45,16 +70,16 @@ export async function GET(
       }
     }
 
-    const rawContent = test.content_json as any;
-    let sanitizedContent = rawContent;
+    const rawContent = test.content_json as RawTestContent | null;
+    let sanitizedContent: RawTestContent | unknown = rawContent;
 
-    if (rawContent && Array.isArray(rawContent.sections)) {
+    if (rawContent && typeof rawContent === 'object' && Array.isArray(rawContent.sections)) {
       sanitizedContent = {
         ...rawContent,
-        sections: rawContent.sections.map((sec: any) => ({
+        sections: rawContent.sections.map((sec) => ({
           ...sec,
           questions: Array.isArray(sec.questions)
-            ? sec.questions.map((q: any) => ({
+            ? sec.questions.map((q) => ({
                 questionNumber: q.questionNumber,
                 category: q.category,
                 promptText: q.promptText,
@@ -76,10 +101,8 @@ export async function GET(
       audio_url: test.audio_url,
       content_json: sanitizedContent,
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Internal server error' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

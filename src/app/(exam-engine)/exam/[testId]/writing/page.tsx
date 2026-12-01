@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
@@ -215,16 +215,14 @@ function WritingExamContent() {
     async function loadTest() {
       try {
         setLoading(true);
-        const supabase = createClient();
-        const { data, error } = await supabase
-          .from('tests')
-          .select('id, title, content_json')
-          .eq('id', testId)
-          .maybeSingle();
+        const res = await fetch(`/api/tests/${testId}`);
 
-        if (error) {
-          console.warn('Could not fetch test from supabase:', error.message);
+        if (res.status === 403) {
+          router.push('/pricing');
+          return;
         }
+
+        const data = res.ok ? await res.json() : null;
 
         if (isMounted) {
           if (data?.title) {
@@ -262,6 +260,9 @@ function WritingExamContent() {
         }
       } catch (err: unknown) {
         console.error('Error loading writing test:', err);
+        if (isMounted) {
+          initExam(`${testId}:writing`, 3600);
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -274,7 +275,7 @@ function WritingExamContent() {
     return () => {
       isMounted = false;
     };
-  }, [testId, initExam]);
+  }, [testId, initExam, router]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -420,11 +421,14 @@ function WritingExamContent() {
         </div>
 
         {(activeTask === 1 ? prompts.task1.imageUrl : prompts.task2.imageUrl) ? (
-          <div className={`mt-4 rounded-[4px] overflow-hidden border ${theme.border}`}>
-            <img
-              src={activeTask === 1 ? prompts.task1.imageUrl : prompts.task2.imageUrl}
+          <div className={`mt-4 rounded-[4px] overflow-hidden border ${theme.border} bg-white p-2`}>
+            <Image
+              src={(activeTask === 1 ? prompts.task1.imageUrl : prompts.task2.imageUrl) as string}
               alt={`Writing Task ${activeTask} visual`}
-              className="w-full max-h-80 object-contain bg-white p-2"
+              width={900}
+              height={540}
+              sizes="(max-width: 1024px) 100vw, 48vw"
+              className="w-full max-h-80 h-auto object-contain"
             />
           </div>
         ) : activeTask === 1 ? (
@@ -561,9 +565,7 @@ function WritingExamContent() {
         totalQuestions={2}
         submitLabel="Submit Task"
         showReviewButton={false}
-        onSubmit={() => {
-          void performSubmission();
-        }}
+        onSubmit={handleRequestSubmitGrading}
       />
 
       {/* TASK SWITCHER + COACH HINTS TOGGLE (OFF BY DEFAULT) */}

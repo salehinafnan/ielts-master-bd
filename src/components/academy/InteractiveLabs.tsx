@@ -1295,6 +1295,23 @@ function S1PhoneticMirrorAndAreaLab() {
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const lastBlobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (lastBlobUrlRef.current) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+        lastBlobUrlRef.current = null;
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
 
   const drills = [
     {
@@ -1343,7 +1360,12 @@ function S1PhoneticMirrorAndAreaLab() {
       };
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        setRecordedUrl(URL.createObjectURL(blob));
+        if (lastBlobUrlRef.current) {
+          URL.revokeObjectURL(lastBlobUrlRef.current);
+        }
+        const nextUrl = URL.createObjectURL(blob);
+        lastBlobUrlRef.current = nextUrl;
+        setRecordedUrl(nextUrl);
         stream.getTracks().forEach((t) => t.stop());
       };
       recorder.start();

@@ -9,6 +9,7 @@ import { InsperaFooter } from '@/components/exam/InsperaFooter';
 import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import { sanitizePassageHtml } from '@/lib/sanitize-html';
 import { appToast } from '@/components/ui/toast';
 import {
   Volume2,
@@ -401,7 +402,9 @@ function ListeningExamContent() {
               </h2>
               {currentSection.passageHtml && (
                 <div
-                  dangerouslySetInnerHTML={{ __html: currentSection.passageHtml }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizePassageHtml(currentSection.passageHtml),
+                  }}
                   className={`mt-2 pt-2 border-t ${theme.border} ${sizeTokens.passage}`}
                 />
               )}

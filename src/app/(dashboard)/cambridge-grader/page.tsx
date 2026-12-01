@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,26 +26,97 @@ const CAMBRIDGE_BOOKS = [19, 18, 17, 16, 15];
 const CAMBRIDGE_TESTS = [1, 2, 3, 4];
 const MODULES: Array<'Reading' | 'Listening'> = ['Reading', 'Listening'];
 
+const EMPTY_DRAFT: Record<number, string> = {};
+const DRAFT_CHANGE_EVENT = 'ielts-cambridge-draft-change';
+let cachedDraftKey = '';
+let cachedRawJson: string | null = null;
+let cachedParsedDraft: Record<number, string> = EMPTY_DRAFT;
+
+function subscribeCambridgeDraft(callback: () => void) {
+  const onCustom = () => callback();
+  const onStorage = (e: StorageEvent) => {
+    if (!e.key || e.key.startsWith('ielts-cambridge-draft-')) {
+      callback();
+    }
+  };
+  window.addEventListener(DRAFT_CHANGE_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(DRAFT_CHANGE_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function readCambridgeDraftSnapshot(storageKey: string): Record<number, string> {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (storageKey === cachedDraftKey && raw === cachedRawJson) {
+      return cachedParsedDraft;
+    }
+    cachedDraftKey = storageKey;
+    cachedRawJson = raw;
+    if (!raw) {
+      cachedParsedDraft = EMPTY_DRAFT;
+      return cachedParsedDraft;
+    }
+    const parsed = JSON.parse(raw) as Record<number, string>;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      cachedParsedDraft = parsed;
+      return cachedParsedDraft;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  cachedParsedDraft = EMPTY_DRAFT;
+  return cachedParsedDraft;
+}
+
+function writeCambridgeDraft(storageKey: string, next: Record<number, string>) {
+  try {
+    if (Object.keys(next).length === 0) {
+      window.localStorage.removeItem(storageKey);
+      cachedDraftKey = storageKey;
+      cachedRawJson = null;
+      cachedParsedDraft = EMPTY_DRAFT;
+    } else {
+      const serialized = JSON.stringify(next);
+      window.localStorage.setItem(storageKey, serialized);
+      cachedDraftKey = storageKey;
+      cachedRawJson = serialized;
+      cachedParsedDraft = next;
+    }
+    window.dispatchEvent(new Event(DRAFT_CHANGE_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export default function CambridgeGraderPage() {
   const router = useRouter();
 
   const [book, setBook] = useState<number>(18);
   const [testNum, setTestNum] = useState<number>(1);
   const [moduleType, setModuleType] = useState<'Reading' | 'Listening'>('Reading');
-  const [answers, setAnswers] = useState<Record<number, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
 
+  const draftStorageKey = `ielts-cambridge-draft-${book}-${testNum}-${moduleType.toLowerCase()}`;
+  const answers = useSyncExternalStore(
+    subscribeCambridgeDraft,
+    () => readCambridgeDraftSnapshot(draftStorageKey),
+    () => EMPTY_DRAFT
+  );
+
   const handleAnswerChange = (qNum: number, value: string) => {
-    setAnswers((prev) => ({
-      ...prev,
+    writeCambridgeDraft(draftStorageKey, {
+      ...answers,
       [qNum]: value,
-    }));
+    });
   };
 
   const handleConfirmClearAll = () => {
-    setAnswers({});
+    writeCambridgeDraft(draftStorageKey, {});
     setConfirmClearOpen(false);
     appToast.info('Answer sheet cleared', 'All 40 response fields have been reset.');
   };
@@ -60,48 +130,27 @@ export default function CambridgeGraderPage() {
 
     try {
       setIsSubmitting(true);
-      setStatusMessage('Locating official Cambridge answer key...');
-      const supabase = createClient();
-
-      const { data: existingTest, error: searchError } = await supabase
-        .from('tests')
-        .select('id, title')
-        .eq('test_category', 'cambridge_companion')
-        .eq('module_type', moduleType.toLowerCase())
-        .ilike('title', `%Cambridge%${book}%Test%${testNum}%`)
-        .limit(1)
-        .maybeSingle();
-
-      if (searchError) {
-        throw new Error(searchError.message);
-      }
-
-      if (!existingTest?.id) {
-        throw new Error(
-          `The official answer key for Cambridge ${book} Test ${testNum} (${moduleType}) has not been uploaded to the database yet. Try Cambridge 18 Test 1 (Reading) or ask an administrator to upload this key.`
-        );
-      }
-
-      const targetTestId = existingTest.id;
-      setStatusMessage('Grading answers and generating weakness analytics...');
+      setStatusMessage('Locating official answer key and grading answers...');
 
       const response = await fetch('/api/grade-objective', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          testId: targetTestId,
+          cambridgeBook: book,
+          cambridgeTestNum: testNum,
           moduleType: moduleType.toLowerCase(),
           userAnswers: answers,
         }),
       });
 
       const result = await response.json();
-      if (!response.ok || !result.attemptId) {
+      if (!response.ok || !result.attemptId || !result.testId) {
         throw new Error(result.error || 'Failed to grade Cambridge test.');
       }
 
+      writeCambridgeDraft(draftStorageKey, {});
       appToast.success('Test graded successfully', 'Opening your Test Report Form...');
-      router.push(`/exam/${targetTestId}/results/${result.attemptId}`);
+      router.push(`/exam/${result.testId}/results/${result.attemptId}`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to grade Cambridge test.';
       appToast.error('Grading Error', message);
@@ -289,7 +338,6 @@ export default function CambridgeGraderPage() {
                           </span>
                           <input
                             type="text"
-                            tabIndex={qNum}
                             value={val}
                             onChange={(e) => handleAnswerChange(qNum, e.target.value)}
                             placeholder="Answer"

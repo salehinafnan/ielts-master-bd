@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
+const VALID_CATEGORIES = new Set(['full_mock', 'cambridge_companion']);
+const VALID_MODULES = new Set(['reading', 'listening', 'writing', 'speaking']);
+
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
@@ -24,20 +27,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const {
-      title,
-      test_category,
-      module_type,
-      is_premium,
-      audio_url,
-      content_json,
-      answer_key_json,
-    } = body;
+    const body = (await req.json()) as {
+      title?: unknown;
+      test_category?: unknown;
+      module_type?: unknown;
+      is_premium?: unknown;
+      audio_url?: unknown;
+      content_json?: unknown;
+      answer_key_json?: unknown;
+    };
 
-    if (!title || !test_category || !module_type || !content_json) {
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const testCategory = typeof body.test_category === 'string' ? body.test_category : '';
+    const moduleType = typeof body.module_type === 'string' ? body.module_type : '';
+
+    if (
+      !title ||
+      !VALID_CATEGORIES.has(testCategory) ||
+      !VALID_MODULES.has(moduleType) ||
+      !body.content_json ||
+      typeof body.content_json !== 'object'
+    ) {
       return NextResponse.json(
-        { error: 'Missing required fields: title, test_category, module_type, content_json' },
+        { error: 'Missing or invalid fields: title, test_category, module_type, content_json' },
         { status: 400 }
       );
     }
@@ -46,13 +58,13 @@ export async function POST(req: NextRequest) {
     const { data, error } = await adminDb
       .from('tests')
       .insert({
-        title: String(title).trim(),
-        test_category,
-        module_type,
-        is_premium: Boolean(is_premium),
-        audio_url: audio_url ? String(audio_url).trim() : null,
-        content_json,
-        answer_key_json: answer_key_json || null,
+        title,
+        test_category: testCategory,
+        module_type: moduleType,
+        is_premium: Boolean(body.is_premium),
+        audio_url: typeof body.audio_url === 'string' && body.audio_url.trim() ? body.audio_url.trim() : null,
+        content_json: body.content_json,
+        answer_key_json: body.answer_key_json || null,
       })
       .select('id')
       .single();
@@ -62,10 +74,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ id: data?.id });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Failed to upload test' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to upload test';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

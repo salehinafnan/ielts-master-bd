@@ -5,6 +5,7 @@ import { Highlighter, StickyNote, Trash2, X } from 'lucide-react';
 import { useExamStore, ExamContrast, ExamTextSize } from '@/store/useExamStore';
 import { StickyNoteItem } from '@/lib/types';
 import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
+import { sanitizePassageHtml } from '@/lib/sanitize-html';
 
 interface HighlightableTextProps {
   paragraphId: string;
@@ -14,7 +15,101 @@ interface HighlightableTextProps {
 const EMPTY_HIGHLIGHTS: string[] = [];
 const EMPTY_NOTES: StickyNoteItem[] = [];
 
-export function HighlightableText({ paragraphId, html }: HighlightableTextProps) {
+function buildSearchRegex(term: string): RegExp | null {
+  const normalized = term.trim().replace(/\s+/g, ' ');
+  if (normalized.length < 2) return null;
+
+  const escapedParts = normalized
+    .split(' ')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  let pattern = escapedParts.join('\\s+');
+
+  // Guard short tokens (2-3 chars) against matching inside unrelated longer words.
+  if (normalized.length <= 3) {
+    const startsWithWord = /^\w/.test(normalized);
+    const endsWithWord = /\w$/.test(normalized);
+    pattern = `${startsWithWord ? '\\b' : ''}${pattern}${endsWithWord ? '\\b' : ''}`;
+  }
+
+  return new RegExp(pattern, 'gi');
+}
+
+function applyHighlightsToHtml(
+  safeHtml: string,
+  terms: string[],
+  noteQuotesSet: Set<string>,
+  highlightClass: string,
+  noteHighlightClass: string
+): string {
+  if (!safeHtml || terms.length === 0 || typeof document === 'undefined') {
+    return safeHtml;
+  }
+
+  const root = document.createElement('div');
+  root.innerHTML = safeHtml;
+
+  const sortedTerms = [...terms].sort((a, b) => b.length - a.length);
+
+  for (const rawTerm of sortedTerms) {
+    const regex = buildSearchRegex(rawTerm);
+    if (!regex) continue;
+
+    const hasNote = noteQuotesSet.has(rawTerm.trim().toLowerCase());
+    const markClass = hasNote ? noteHighlightClass : highlightClass;
+    const markTitle = hasNote ? 'Click to view sticky note' : 'Right-click to clear highlight';
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let current = walker.nextNode();
+    while (current) {
+      const parentEl = (current as Text).parentElement;
+      if (parentEl && !parentEl.closest('mark')) {
+        textNodes.push(current as Text);
+      }
+      current = walker.nextNode();
+    }
+
+    for (const textNode of textNodes) {
+      const value = textNode.nodeValue || '';
+      regex.lastIndex = 0;
+      if (!regex.test(value)) continue;
+
+      regex.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let lastIdx = 0;
+      let match: RegExpExecArray | null;
+
+      while ((match = regex.exec(value)) !== null) {
+        if (match[0].length === 0) {
+          regex.lastIndex += 1;
+          continue;
+        }
+        if (match.index > lastIdx) {
+          frag.appendChild(document.createTextNode(value.slice(lastIdx, match.index)));
+        }
+        const mark = document.createElement('mark');
+        mark.setAttribute('data-has-note', hasNote ? 'true' : 'false');
+        mark.className = markClass;
+        mark.title = markTitle;
+        mark.textContent = match[0];
+        frag.appendChild(mark);
+        lastIdx = match.index + match[0].length;
+      }
+
+      if (lastIdx < value.length) {
+        frag.appendChild(document.createTextNode(value.slice(lastIdx)));
+      }
+      textNode.parentNode?.replaceChild(frag, textNode);
+    }
+  }
+
+  return root.innerHTML;
+}
+
+export const HighlightableText = React.memo(function HighlightableText({
+  paragraphId,
+  html,
+}: HighlightableTextProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rawHighlights = useExamStore((state) => state.highlights[paragraphId]);
   const highlights = rawHighlights || EMPTY_HIGHLIGHTS;
@@ -136,35 +231,27 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
     }
   };
 
+  const safeHtml = useMemo(() => sanitizePassageHtml(html), [html]);
+
   const noteQuotesSet = useMemo(() => {
     return new Set(notes.map((n) => n.quote.trim().toLowerCase()));
   }, [notes]);
 
   const processedHtml = useMemo(() => {
-    if (!html) return '';
+    if (!safeHtml) return '';
     const allTerms = Array.from(
       new Set([...highlights, ...notes.map((n) => n.quote)])
     ).filter((t) => t && t.trim().length >= 2);
 
-    if (allTerms.length === 0) return html;
-
-    let result = html;
-    const sortedTerms = [...allTerms].sort((a, b) => b.length - a.length);
-
-    for (const hText of sortedTerms) {
-      const escaped = hText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`(?![^<]*>)(${escaped})`, 'gi');
-      const hasNote = noteQuotesSet.has(hText.trim().toLowerCase());
-      const markClass = hasNote ? theme.noteHighlightClass : theme.highlightClass;
-      result = result.replace(
-        regex,
-        `<mark data-has-note="${hasNote ? 'true' : 'false'}" class="${markClass}" title="${
-          hasNote ? 'Click to view sticky note' : 'Right-click to clear highlight'
-        }">$1</mark>`
-      );
-    }
-    return result;
-  }, [html, highlights, notes, noteQuotesSet, theme.highlightClass, theme.noteHighlightClass]);
+    if (allTerms.length === 0) return safeHtml;
+    return applyHighlightsToHtml(
+      safeHtml,
+      allTerms,
+      noteQuotesSet,
+      theme.highlightClass,
+      theme.noteHighlightClass
+    );
+  }, [safeHtml, highlights, notes, noteQuotesSet, theme.highlightClass, theme.noteHighlightClass]);
 
   const handleApplyHighlight = () => {
     if (selectedText) {
@@ -386,4 +473,4 @@ export function HighlightableText({ paragraphId, html }: HighlightableTextProps)
       )}
     </div>
   );
-}
+});
