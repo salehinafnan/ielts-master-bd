@@ -99,7 +99,7 @@ export const InsperaFooter = React.memo(function InsperaFooter({
       </div>
 
       {/* Part-Grouped Flat Square Question Palette */}
-      <div className="flex items-center gap-3 overflow-x-auto py-1 px-1 flex-1 scrollbar-thin">
+      <div className="flex items-center gap-3 overflow-x-auto overscroll-x-contain py-1 px-1 flex-1 scrollbar-thin">
         {sections.map((section, idx) => (
           <div
             key={`${section.label}-${idx}`}

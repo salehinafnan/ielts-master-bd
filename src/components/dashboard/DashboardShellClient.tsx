@@ -175,7 +175,7 @@ export function DashboardShellClient({
           </div>
 
           {/* Navigation Links */}
-          <div className={cn('py-4 overflow-y-auto', collapsed ? 'px-2' : 'px-3')}>
+          <div className={cn('py-4 overflow-y-auto overscroll-y-contain', collapsed ? 'px-2' : 'px-3')}>
             {!collapsed && (
               <div className="px-2.5 pb-2 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 Preparation
@@ -242,7 +242,7 @@ export function DashboardShellClient({
         {/* Desktop Collapsible Sidebar */}
         <aside
           className={cn(
-            'hidden md:block shrink-0 border-r border-border transition-[width] duration-200 ease-out',
+            'hidden md:block shrink-0 border-r border-border bg-surface transition-[width] duration-200 ease-out',
             isCollapsed ? 'w-16' : 'w-60'
           )}
         >
@@ -259,9 +259,10 @@ export function DashboardShellClient({
 
         {/* Mobile Slide-Over Drawer */}
         <div
+          aria-hidden={!mobileOpen}
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-surface transition-transform duration-200 ease-out md:hidden',
-            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-surface overscroll-contain transition-transform duration-200 ease-out md:hidden',
+            mobileOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
           )}
         >
           {renderSidebarInner(false, true)}

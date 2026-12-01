@@ -276,7 +276,7 @@ export function DashboardClient({
                 </div>
 
                 {/* Desktop Table */}
-                <div className="hidden sm:block overflow-x-auto">
+                <div className="hidden sm:block overflow-x-auto overscroll-x-contain">
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-border bg-surface text-[11px] font-mono uppercase tracking-wider text-muted-foreground">

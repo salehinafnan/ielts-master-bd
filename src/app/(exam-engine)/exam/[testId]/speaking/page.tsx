@@ -1106,7 +1106,7 @@ function SpeakingExamContent() {
                     <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                       Your Prepared Notes
                     </span>
-                    <div className="max-h-32 overflow-y-auto whitespace-pre-wrap font-mono text-xs text-foreground">
+                    <div className="max-h-32 overflow-y-auto overscroll-contain whitespace-pre-wrap font-mono text-xs text-foreground">
                       {prepNotes ? (
                         prepNotes
                       ) : (

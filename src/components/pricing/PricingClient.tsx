@@ -530,7 +530,7 @@ export function PricingClient({
             if (e.target === e.currentTarget) handleCloseModal();
           }}
         >
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg">
             {!submitting && (
               <button
                 type="button"

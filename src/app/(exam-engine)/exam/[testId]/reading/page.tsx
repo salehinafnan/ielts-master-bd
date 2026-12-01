@@ -189,7 +189,7 @@ function ReadingExamContent() {
   if (loading) {
     return (
       <div
-        className={`h-[100dvh] w-screen flex flex-col items-center justify-center gap-3 ${theme.shell}`}
+        className={`h-[100dvh] w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}
       >
         <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
         <p className={`text-sm font-medium ${theme.mutedText}`}>
@@ -202,7 +202,7 @@ function ReadingExamContent() {
   if (errorMsg || !content) {
     return (
       <div
-        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
       >
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
@@ -331,7 +331,7 @@ function ReadingExamContent() {
       {/* Mobile / Tablet Pane Switcher & Passage Tabs */}
       <div className={`lg:hidden px-3 py-2 flex flex-col gap-2 shrink-0 ${theme.subbar}`}>
         {content.sections.length > 1 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5">
             {content.sections.map((sec, idx) => (
               <button
                 key={sec.sectionNumber}

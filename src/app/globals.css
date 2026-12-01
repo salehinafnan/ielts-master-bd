@@ -131,9 +131,20 @@
   }
   html {
     @apply font-sans antialiased;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
   }
   body {
     @apply bg-background text-foreground selection:bg-foreground selection:text-background;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+  /* Prevent desktop rubber-band overscroll while preserving mobile pull-to-refresh */
+  @media (pointer: fine) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
   }
 }
 

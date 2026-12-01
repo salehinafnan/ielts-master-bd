@@ -554,7 +554,7 @@ function ExamOverviewModal({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 py-4 overflow-y-auto flex-1">
+        <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 py-4 overflow-y-auto overscroll-contain flex-1">
           {Array.from({ length: totalQuestions }, (_, i) => i + 1).map((qNum) => {
             const isAnswered = Boolean(answers[qNum] && answers[qNum].trim() !== '');
             const isFlagged = flaggedQuestions.includes(qNum);
@@ -661,7 +661,7 @@ function ExamSubmitModal({
             <span className={`text-xs font-medium ${theme.mutedText}`}>
               Unanswered items (select to jump):
             </span>
-            <div className={`flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
+            <div className={`flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain p-2 rounded-[4px] ${theme.cardMuted}`}>
               {unansweredQuestions.map((q) => (
                 <button
                   key={q}
@@ -684,7 +684,7 @@ function ExamSubmitModal({
             <span className={`text-xs font-medium flex items-center gap-1 ${theme.mutedText}`}>
               <Flag className="w-3.5 h-3.5 text-amber-600" /> Flagged items:
             </span>
-            <div className={`flex flex-wrap gap-1.5 max-h-20 overflow-y-auto p-2 rounded-[4px] ${theme.cardMuted}`}>
+            <div className={`flex flex-wrap gap-1.5 max-h-20 overflow-y-auto overscroll-contain p-2 rounded-[4px] ${theme.cardMuted}`}>
               {activeFlagged.map((q) => (
                 <button
                   key={q}

@@ -525,7 +525,7 @@ export function AdminClient({
                   </div>
 
                   {/* Desktop Table */}
-                  <div className="hidden overflow-x-auto md:block">
+                  <div className="hidden overflow-x-auto overscroll-x-contain md:block">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-border bg-surface font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">

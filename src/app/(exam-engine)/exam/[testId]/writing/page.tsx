@@ -617,7 +617,7 @@ function WritingExamContent() {
   if (errorMsg || !prompts) {
     return (
       <div
-        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
       >
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
@@ -829,7 +829,7 @@ function WritingExamContent() {
 
       {/* MAIN CONTENT: EVALUATION REPORT OR SPLIT EXAM WORKSPACE */}
       {evaluation ? (
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 select-text">
+        <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6 md:p-8 select-text">
           <div className="max-w-5xl mx-auto w-full space-y-6 pb-8">
             {/* OVERALL HERO CARD */}
             <div className={`rounded-[6px] p-5 sm:p-7 flex flex-col md:flex-row items-center justify-between gap-6 ${theme.card}`}>
@@ -934,7 +934,7 @@ function WritingExamContent() {
                   <Award className="w-4 h-4 text-amber-600" />
                   Band 8+ Lexical Resource Upgrades
                 </h3>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto overscroll-x-contain">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className={`border-b ${theme.border} ${theme.mutedText}`}>

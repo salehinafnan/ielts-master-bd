@@ -108,7 +108,7 @@ export function AcademyLessonClient({
       </div>
 
       {/* Mobile Horizontal Step Bar */}
-      <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-1">
         {SPRINT_STEPS.map((s) => {
           const isCurrent = activeStep === s.id;
           const isDone = activeStep > s.id || completedLessons.includes(lesson.id);
@@ -218,7 +218,7 @@ export function AcademyLessonClient({
               </div>
 
               {lesson.snapshot.comparisonTable && (
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="overflow-x-auto overscroll-x-contain rounded-lg border border-border">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="bg-surface border-b border-border font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -386,7 +386,7 @@ export function AcademyLessonClient({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-border">
+              <div className="overflow-x-auto overscroll-x-contain rounded-lg border border-border">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-surface border-b border-border font-mono text-[11px] uppercase tracking-wider text-muted-foreground">

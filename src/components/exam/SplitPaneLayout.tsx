@@ -86,7 +86,7 @@ export const SplitPaneLayout = React.memo(function SplitPaneLayout({
     >
       {/* Left Pane */}
       <section
-        className={`w-full lg:w-[var(--split-left)] lg:shrink-0 overflow-y-auto min-h-0 flex-col ${
+        className={`w-full lg:w-[var(--split-left)] lg:shrink-0 overflow-y-auto overscroll-y-contain min-h-0 flex-col ${
           mobileView === 'left' ? 'flex' : 'hidden lg:flex'
         } ${leftClassName}`}
       >
@@ -117,7 +117,7 @@ export const SplitPaneLayout = React.memo(function SplitPaneLayout({
 
       {/* Right Pane */}
       <section
-        className={`w-full lg:flex-1 lg:min-w-0 overflow-y-auto min-h-0 ${
+        className={`w-full lg:flex-1 lg:min-w-0 overflow-y-auto overscroll-y-contain min-h-0 ${
           mobileView === 'right' ? 'block' : 'hidden lg:block'
         } ${rightClassName}`}
       >

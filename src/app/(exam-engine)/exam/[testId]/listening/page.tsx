@@ -339,7 +339,7 @@ function ListeningExamContent() {
   if (loading) {
     return (
       <div
-        className={`h-[100dvh] w-screen flex flex-col items-center justify-center gap-3 ${theme.shell}`}
+        className={`h-[100dvh] w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}
       >
         <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
         <p className={`text-sm font-medium ${theme.mutedText}`}>
@@ -352,7 +352,7 @@ function ListeningExamContent() {
   if (errorMsg || !content) {
     return (
       <div
-        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
       >
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
@@ -393,7 +393,7 @@ function ListeningExamContent() {
       {/* Part 1–4 Switcher Sub-Bar (Synced with Bottom Palette) */}
       {sections.length > 0 && (
         <div
-          className={`px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto shrink-0 ${theme.subbar}`}
+          className={`px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto overscroll-x-contain shrink-0 ${theme.subbar}`}
         >
           <div className="flex items-center gap-1.5">
             {sections.map((sec, idx) => {
@@ -423,7 +423,7 @@ function ListeningExamContent() {
       )}
 
       {/* Active Part Questions Surface */}
-      <main className={`flex-1 overflow-y-auto p-3 sm:p-6 md:p-8 ${theme.paneSecondary}`}>
+      <main className={`flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-6 md:p-8 ${theme.paneSecondary}`}>
         {currentSection ? (
           <div className="max-w-3xl mx-auto space-y-5 pb-10">
             <div className={`p-4 rounded-[4px] ${theme.card}`}>

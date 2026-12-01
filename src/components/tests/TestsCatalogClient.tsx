@@ -181,7 +181,7 @@ export function TestsCatalogClient({
         value={selectedModule}
         onValueChange={(value) => setSelectedModule(value as ModuleFilter)}
       >
-        <TabsList className="max-w-full overflow-x-auto">
+        <TabsList className="max-w-full overflow-x-auto overscroll-x-contain">
           {(
             [
               { id: 'all', label: 'All Modules' },
