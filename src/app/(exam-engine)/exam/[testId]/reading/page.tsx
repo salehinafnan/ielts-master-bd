@@ -54,7 +54,7 @@ function ReadingExamContent() {
           fetch(`/api/tests/${testId}`),
           ensureExamStoreRehydrated(),
         ]);
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
 
         if (res.status === 403) {
           router.push('/pricing');
@@ -63,6 +63,10 @@ function ReadingExamContent() {
 
         if (!res.ok || !data) {
           throw new Error(data?.error || 'Failed to load test details.');
+        }
+
+        if (data.module_type && data.module_type !== 'reading') {
+          throw new Error('The requested mock test is not an Academic Reading exam.');
         }
 
         if (isMounted) {

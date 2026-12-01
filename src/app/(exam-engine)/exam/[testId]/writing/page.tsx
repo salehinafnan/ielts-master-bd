@@ -32,6 +32,7 @@ import {
   Sparkles,
   Loader2,
   CheckCircle2,
+  AlertCircle,
   AlertTriangle,
   Lock,
   BookOpen,
@@ -401,8 +402,9 @@ function WritingExamContent() {
   const [activeTask, setActiveTask] = useState<1 | 2>(1);
   const [mobilePane, setMobilePane] = useState<'prompt' | 'editor'>('prompt');
   const [testTitle, setTestTitle] = useState<string>('IELTS Academic Writing');
-  const [prompts, setPrompts] = useState<WritingPromptData>(DEFAULT_PROMPTS);
+  const [prompts, setPrompts] = useState<WritingPromptData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -435,57 +437,64 @@ function WritingExamContent() {
     async function loadTest() {
       try {
         setLoading(true);
+        setErrorMsg(null);
         const [res] = await Promise.all([
           fetch(`/api/tests/${testId}`),
           ensureExamStoreRehydrated(),
         ]);
+
+        const data = await res.json().catch(() => null);
 
         if (res.status === 403) {
           router.push('/pricing');
           return;
         }
 
-        const data = res.ok ? await res.json() : null;
+        if (!res.ok || !data) {
+          throw new Error(data?.error || 'Failed to load writing mock test.');
+        }
+
+        if (data.module_type && data.module_type !== 'writing') {
+          throw new Error('The requested mock test is not an Academic Writing exam.');
+        }
 
         if (isMounted) {
-          if (data?.title) {
+          if (data.title) {
             setTestTitle(data.title);
           }
 
-          if (data?.content_json) {
-            const c = data.content_json as RawWritingContentJson;
-            const t1 = Array.isArray(c?.tasks)
-              ? c.tasks.find((t) => t.taskNumber === 1) || c.tasks[0]
-              : c?.task1;
-            const t2 = Array.isArray(c?.tasks)
-              ? c.tasks.find((t) => t.taskNumber === 2) || c.tasks[1]
-              : c?.task2;
+          const c = data.content_json as RawWritingContentJson | null | undefined;
+          const t1 = Array.isArray(c?.tasks)
+            ? c.tasks.find((t) => t.taskNumber === 1) || c.tasks[0]
+            : c?.task1;
+          const t2 = Array.isArray(c?.tasks)
+            ? c.tasks.find((t) => t.taskNumber === 2) || c.tasks[1]
+            : c?.task2;
 
-            setPrompts({
-              task1: {
-                title: t1?.title || 'Task 1: Academic Report',
-                prompt: t1?.promptText || t1?.prompt || DEFAULT_PROMPTS.task1.prompt,
-                imageUrl: t1?.imageUrl,
-                chartType: t1?.type || t1?.chartType || 'bar_chart',
-                imageDescription: t1?.imageDescription,
-                minWords: t1?.minWords || 150,
-              },
-              task2: {
-                title: t2?.title || 'Task 2: Academic Essay',
-                prompt: t2?.promptText || t2?.prompt || DEFAULT_PROMPTS.task2.prompt,
-                imageUrl: t2?.imageUrl,
-                minWords: t2?.minWords || 250,
-              },
-            });
-          }
+          setPrompts({
+            task1: {
+              title: t1?.title || DEFAULT_PROMPTS.task1.title,
+              prompt: t1?.promptText || t1?.prompt || DEFAULT_PROMPTS.task1.prompt,
+              imageUrl: t1?.imageUrl,
+              chartType: t1?.type || t1?.chartType || 'bar_chart',
+              imageDescription: t1?.imageDescription,
+              minWords: t1?.minWords || 150,
+            },
+            task2: {
+              title: t2?.title || DEFAULT_PROMPTS.task2.title,
+              prompt: t2?.promptText || t2?.prompt || DEFAULT_PROMPTS.task2.prompt,
+              imageUrl: t2?.imageUrl,
+              minWords: t2?.minWords || 250,
+            },
+          });
 
           initExam(`${testId}:writing`, 3600);
         }
       } catch (err: unknown) {
-        console.error('Error loading writing test:', err);
         if (isMounted) {
-          await ensureExamStoreRehydrated();
-          initExam(`${testId}:writing`, 3600);
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Unable to load the requested writing mock test.'
+          );
         }
       } finally {
         if (isMounted) {
@@ -512,7 +521,8 @@ function WritingExamContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const currentMinWords = activeTask === 1 ? prompts.task1.minWords : prompts.task2.minWords;
+  const currentMinWords =
+    activeTask === 1 ? (prompts?.task1.minWords ?? 150) : (prompts?.task2.minWords ?? 250);
 
   const performSubmission = useCallback(async () => {
     flushEditorRef.current();
@@ -600,6 +610,29 @@ function WritingExamContent() {
         <p className={`text-sm font-medium ${theme.mutedText}`}>
           Loading IELTS Writing Simulator...
         </p>
+      </div>
+    );
+  }
+
+  if (errorMsg || !prompts) {
+    return (
+      <div
+        className={`h-[100dvh] w-screen flex flex-col items-center justify-center p-6 ${theme.shell}`}
+      >
+        <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
+          <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h2 className="text-lg font-bold">Failed to Load Exam</h2>
+          <p className={`text-sm ${theme.mutedText}`}>
+            {errorMsg || 'Writing test prompts could not be retrieved.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push('/tests')}
+            className={`px-4 py-2 rounded-[4px] text-sm font-semibold cursor-pointer ${theme.accentButton}`}
+          >
+            Back to Tests Catalog
+          </button>
+        </div>
       </div>
     );
   }

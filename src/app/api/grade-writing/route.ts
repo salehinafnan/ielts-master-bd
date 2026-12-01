@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
         isValidUUID
           ? adminDb
               .from('tests')
-              .select('id, is_premium, content_json')
+              .select('id, module_type, is_premium, content_json')
               .eq('id', rawTestId)
               .maybeSingle()
           : Promise.resolve({ data: null }),
@@ -107,6 +107,10 @@ export async function POST(req: NextRequest) {
 
     if (profileError || !profile) {
       return NextResponse.json({ error: 'User profile not found' }, { status: 404 });
+    }
+
+    if (rawTestId && (!testRow || testRow.module_type !== 'writing')) {
+      return NextResponse.json({ error: 'Writing mock test not found.' }, { status: 404 });
     }
 
     if (testRow?.is_premium) {

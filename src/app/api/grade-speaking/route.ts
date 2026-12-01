@@ -136,7 +136,11 @@ export async function POST(req: NextRequest) {
         .eq('id', user.id)
         .maybeSingle(),
       isValidUUID
-        ? adminDb.from('tests').select('id, is_premium').eq('id', rawTestId).maybeSingle()
+        ? adminDb
+            .from('tests')
+            .select('id, module_type, is_premium')
+            .eq('id', rawTestId)
+            .maybeSingle()
         : Promise.resolve({ data: null }),
       adminDb
         .from('tests')
@@ -148,6 +152,10 @@ export async function POST(req: NextRequest) {
 
     if (profileError || !profile) {
       return NextResponse.json({ error: 'User profile not found.' }, { status: 404 });
+    }
+
+    if (rawTestId && (!testRow || testRow.module_type !== 'speaking')) {
+      return NextResponse.json({ error: 'Speaking mock test not found.' }, { status: 404 });
     }
 
     if (testRow?.is_premium) {

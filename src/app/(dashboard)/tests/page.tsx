@@ -24,18 +24,11 @@ const DEFAULT_FALLBACK_TESTS: MockTestItem[] = [
     is_premium: false,
   },
   {
-    id: 'e5555555-5555-5555-5555-555555555555',
-    title: 'Academic Listening Mock Test 1',
-    test_category: 'full_mock',
-    module_type: 'listening',
-    is_premium: true,
-  },
-  {
     id: 'd4444444-4444-4444-4444-444444444444',
     title: 'Academic Speaking Mock Test 1',
     test_category: 'full_mock',
     module_type: 'speaking',
-    is_premium: true,
+    is_premium: false,
   },
 ];
 

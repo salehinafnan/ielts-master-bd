@@ -195,9 +195,10 @@ function SpeakingExamContent() {
 
   // Exam Phase State Machine
   const [phase, setPhase] = useState<SpeakingPhase>('INTRO');
-  const [testTitle, setTestTitle] = useState<string>('IELTS Speaking Official Studio');
-  const [content, setContent] = useState<SpeakingContent>(DEFAULT_CONTENT);
+  const [testTitle, setTestTitle] = useState<string>('IELTS Speaking Studio');
+  const [content, setContent] = useState<SpeakingContent | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmExitOpen, setConfirmExitOpen] = useState<boolean>(false);
 
   // Question Iterators & Timers
@@ -262,28 +263,41 @@ function SpeakingExamContent() {
     async function loadTest() {
       try {
         setLoading(true);
+        setErrorMsg(null);
         const res = await fetch(`/api/tests/${testId}`);
+        const data = await res.json().catch(() => null);
 
         if (res.status === 403) {
           router.push('/pricing');
           return;
         }
 
-        const data = res.ok ? await res.json() : null;
+        if (!res.ok || !data) {
+          throw new Error(data?.error || 'Failed to load speaking mock test.');
+        }
+
+        if (data.module_type && data.module_type !== 'speaking') {
+          throw new Error('The requested mock test is not an Academic Speaking exam.');
+        }
+
         if (!active) return;
 
-        if (data?.title) {
+        if (data.title) {
           setTestTitle(data.title);
         }
 
-        if (data?.content_json && typeof data.content_json === 'object') {
-          const parsed = data.content_json as Partial<SpeakingContent>;
-          if (parsed.part1 && parsed.part2 && parsed.part3) {
-            setContent(parsed as SpeakingContent);
-          }
+        const parsed = data.content_json as Partial<SpeakingContent> | null | undefined;
+        setContent({
+          part1: parsed?.part1?.questions?.length ? parsed.part1 : DEFAULT_CONTENT.part1,
+          part2: parsed?.part2?.cueCard ? parsed.part2 : DEFAULT_CONTENT.part2,
+          part3: parsed?.part3?.questions?.length ? parsed.part3 : DEFAULT_CONTENT.part3,
+        });
+      } catch (err: unknown) {
+        if (active) {
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Unable to load the requested speaking mock test.'
+          );
         }
-      } catch (err) {
-        console.error('Error fetching speaking test:', err);
       } finally {
         if (active) {
           setLoading(false);
@@ -490,6 +504,7 @@ function SpeakingExamContent() {
   };
 
   const handleStartExam = () => {
+    if (!content) return;
     revokeAllBlobUrls();
     setPhase('PART_1');
     setCurrentQIndex(0);
@@ -506,6 +521,7 @@ function SpeakingExamContent() {
   };
 
   const handleNextPart1Question = async () => {
+    if (!content) return;
     const audioUrl = await stopRecording();
     const spokenText = getCombinedSpokenTranscript();
     setInterimTranscript('');
@@ -547,6 +563,7 @@ function SpeakingExamContent() {
   };
 
   const handleFinishPart2 = async () => {
+    if (!content) return;
     const audioUrl = await stopRecording();
     const capturedResponse = getCombinedSpokenTranscript();
     setInterimTranscript('');
@@ -574,6 +591,7 @@ function SpeakingExamContent() {
   };
 
   const handleNextPart3Question = async () => {
+    if (!content) return;
     const audioUrl = await stopRecording();
     const spokenText = getCombinedSpokenTranscript();
     setInterimTranscript('');
@@ -673,6 +691,27 @@ function SpeakingExamContent() {
         <p className="text-xs font-mono text-muted-foreground">
           Initializing IELTS Speaking Studio...
         </p>
+      </div>
+    );
+  }
+
+  if (errorMsg || !content) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
+        <Card className="max-w-md w-full">
+          <CardContent className="p-6 text-center space-y-4">
+            <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-semibold text-foreground">Failed to Load Exam</h2>
+              <p className="text-sm text-muted-foreground">
+                {errorMsg || 'Speaking test prompts could not be retrieved.'}
+              </p>
+            </div>
+            <Button type="button" onClick={() => router.push('/tests')}>
+              Back to Tests Catalog
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }

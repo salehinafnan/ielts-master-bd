@@ -204,12 +204,43 @@ export function TestsCatalogClient({
       {/* Catalog Grid */}
       {filteredTests.length === 0 ? (
         <Card className="border-dashed">
-          <CardContent className="py-14 text-center space-y-2">
-            <FileText className="mx-auto h-8 w-8 text-muted-foreground" />
-            <h3 className="text-sm font-medium text-foreground">No mock tests found</h3>
-            <p className="text-xs text-muted-foreground">
-              No mock tests match this module filter yet. Switch tabs to view other modules.
+          <CardContent className="py-14 text-center space-y-3 max-w-md mx-auto">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground">
+              {selectedModule === 'listening' ? (
+                <Headphones className="h-5 w-5" />
+              ) : (
+                <FileText className="h-5 w-5" />
+              )}
+            </div>
+            <h3 className="text-sm font-semibold text-foreground">
+              {selectedModule === 'listening'
+                ? 'Academic Listening Mocks Coming Soon'
+                : 'No mock tests found'}
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {selectedModule === 'listening'
+                ? 'Full 4-part locked-seek CD-IELTS Listening audio mocks are being prepared for the catalog. In the meantime, practice Reading, Writing, and Speaking mocks or drill Listening techniques in Lesson L-3.'
+                : 'No mock tests match this module filter yet. Switch tabs to view other available modules.'}
             </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              {initialTests.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setSelectedModule('all')}
+                >
+                  Browse Active Mock Tests
+                </Button>
+              )}
+              {selectedModule === 'listening' && (
+                <Link
+                  href="/academy/l-3"
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  Open Listening Lesson L-3
+                </Link>
+              )}
+            </div>
           </CardContent>
         </Card>
       ) : (
