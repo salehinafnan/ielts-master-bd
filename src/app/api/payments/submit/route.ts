@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import {
   evaluatePlanPurchaseAvailability,
@@ -140,22 +140,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
-      try {
-        await fetch(
-          `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-          {
+    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_CHAT_ID;
+    const userEmail = user.email || 'Unknown user';
+    if (botToken && chatId) {
+      after(async () => {
+        try {
+          await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(5000),
             body: JSON.stringify({
-              chat_id: process.env.TELEGRAM_CHAT_ID,
-              text: `💰 New Payment!\nUser: ${user.email}\nPlan: ${planRequested}\nAmount: ${canonicalAmountBdt} BDT\nMethod: ${paymentMethod}\nPhone: ${cleanPhone}\nTrxID: ${cleanTrx}`,
+              chat_id: chatId,
+              text: `💰 New Payment!\nUser: ${userEmail}\nPlan: ${planRequested}\nAmount: ${canonicalAmountBdt} BDT\nMethod: ${paymentMethod}\nPhone: ${cleanPhone}\nTrxID: ${cleanTrx}`,
             }),
-          }
-        );
-      } catch (telegramErr) {
-        console.error('Telegram alert failed:', telegramErr);
-      }
+          });
+        } catch (telegramErr) {
+          console.error('Telegram alert failed:', telegramErr);
+        }
+      });
     }
 
     return NextResponse.json(

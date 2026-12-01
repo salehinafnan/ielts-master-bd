@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useAcademyStore, useAcademyHydrated } from '@/store/useAcademyStore';
-import { ACADEMY_LESSONS } from '@/lib/curriculum-data';
+import { ACADEMY_LESSON_SUMMARIES } from '@/lib/curriculum-summaries';
 import { StudentPerformanceMetrics } from '@/lib/ielts-metrics';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -51,7 +51,8 @@ export default function BanglaBlindspotDashboard({
   const curriculumBonus = Math.min(completedLessons.length * 0.1, 0.5);
 
   const nextLesson =
-    ACADEMY_LESSONS.find((l) => !completedLessons.includes(l.id)) || ACADEMY_LESSONS[0];
+    ACADEMY_LESSON_SUMMARIES.find((l) => !completedLessons.includes(l.id)) ||
+    ACADEMY_LESSON_SUMMARIES[0];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
@@ -93,7 +94,7 @@ export default function BanglaBlindspotDashboard({
               </span>
             </div>
             <p className="font-mono tabular-nums text-[11px]">
-              {xp} XP &middot; {completedLessons.length}/{ACADEMY_LESSONS.length} Modules
+              {xp} XP &middot; {completedLessons.length}/{ACADEMY_LESSON_SUMMARIES.length} Modules
               {curriculumBonus > 0 ? ` (+${curriculumBonus.toFixed(1)} readiness lift)` : ''}
             </p>
           </div>

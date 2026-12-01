@@ -1,37 +1,24 @@
-'use client';
-
 import * as React from 'react';
+import { Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  Clock,
   Cpu,
-  FileText,
-  Flag,
-  Highlighter,
   Layers,
-  LogOut,
-  Menu,
   Monitor,
   Radar,
   ShieldCheck,
   Sparkles,
-  X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { subscribeProfileUpdated } from '@/lib/profile-events';
-import { getEffectiveTierAt, PLAN_SHORT_LABEL } from '@/lib/subscription';
-import { createClient } from '@/lib/supabase/client';
-import type { SubscriptionTier } from '@/lib/types';
-import { useExamStore } from '@/store/useExamStore';
-import type { User } from '@supabase/supabase-js';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { HomeMobileMenu, type HomeAuthSummary } from '@/components/home/HomeNavControls';
+import { HeroShowcaseTabs } from '@/components/home/HeroShowcaseTabs';
+import { getServerUserAndProfile } from '@/lib/server-auth';
+import { getEffectiveTierAt } from '@/lib/subscription';
 import { cn } from 'cn';
 
 const NAV_LINKS = [
@@ -80,151 +67,228 @@ const FEATURE_CARDS = [
   },
 ] as const;
 
-const BLINDSPOT_ROWS = [
-  {
-    code: 'L1-ART',
-    pattern: 'Zero-article omission before singular countables',
-    example: '"Government should build bridge" -> "a bridge"',
-    impact: '+0.5 GRA',
-    severity: 'warning' as const,
-  },
-  {
-    code: 'L1-LOC',
-    pattern: 'Locative "-এ / -তে" preposition transfer',
-    example: '"on Dhaka University" -> "at Dhaka University"',
-    impact: '+0.5 LR',
-    severity: 'warning' as const,
-  },
-  {
-    code: 'L1-PHO',
-    pattern: 'F, V & Z consonant clarity',
-    example: '"ferry" vs "very" & "zero" sound drill',
-    impact: 'Listening P1',
-    severity: 'info' as const,
-  },
-  {
-    code: 'CD-WPM',
-    pattern: 'Keyboard throughput for 250+ word Task 2',
-    example: '38 WPM sustained · 6m 20s revision buffer',
-    impact: 'On Target',
-    severity: 'success' as const,
-  },
-] as const;
+const SIGNED_OUT_SUMMARY: HomeAuthSummary = {
+  isSignedIn: false,
+  displayName: 'Student',
+  displayEmail: '',
+  avatarInitial: 'S',
+  effectiveTier: 'free',
+};
 
-export default function Home() {
-  const router = useRouter();
-  const supabase = React.useMemo(() => createClient(), []);
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [sessionUser, setSessionUser] = React.useState<User | null>(null);
-  const [profileName, setProfileName] = React.useState<string | null>(null);
-  const [effectiveTier, setEffectiveTier] = React.useState<SubscriptionTier>('free');
-  const [signingOut, setSigningOut] = React.useState(false);
-
-  React.useEffect(() => {
-    let active = true;
-
-    async function loadProfileForUser(user: User) {
-      try {
-        const { data } = await supabase
-          .from('profiles')
-          .select('full_name, subscription_tier, subscription_expires_at')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (!active || !data) return;
-        setProfileName(data.full_name || null);
-        setEffectiveTier(getEffectiveTierAt(data, Date.now()));
-      } catch {
-        // Keep metadata fallback if profile query fails
-      }
-    }
-
-    async function syncAuthState() {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (!active) return;
-        if (session?.user) {
-          setSessionUser(session.user);
-        }
-
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!active) return;
-
-        if (!user) {
-          setSessionUser(null);
-          setProfileName(null);
-          setEffectiveTier('free');
-          return;
-        }
-
-        setSessionUser(user);
-        await loadProfileForUser(user);
-      } catch {
-        // Leave signed-out fallback if auth check fails
-      }
-    }
-
-    syncAuthState();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      const nextUser = session?.user ?? null;
-      setSessionUser(nextUser);
-      if (!nextUser) {
-        setProfileName(null);
-        setEffectiveTier('free');
-      } else {
-        loadProfileForUser(nextUser);
-      }
-    });
-
-    const unsubscribeProfile = subscribeProfileUpdated((detail) => {
-      if (detail.full_name !== undefined) {
-        setProfileName(detail.full_name);
-      }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-      unsubscribeProfile();
-    };
-  }, [supabase]);
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      useExamStore.getState().resetExam();
-      await supabase.auth.signOut();
-      setSessionUser(null);
-      setProfileName(null);
-      setEffectiveTier('free');
-      setMobileMenuOpen(false);
-      router.refresh();
-    } finally {
-      setSigningOut(false);
-    }
-  };
+async function getHomeAuthSummary(): Promise<HomeAuthSummary> {
+  const { user, profile, nowMs } = await getServerUserAndProfile();
+  if (!user) return SIGNED_OUT_SUMMARY;
 
   const metadataName =
-    typeof sessionUser?.user_metadata?.full_name === 'string'
-      ? sessionUser.user_metadata.full_name
-      : typeof sessionUser?.user_metadata?.name === 'string'
-        ? sessionUser.user_metadata.name
+    typeof user.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name
+      : typeof user.user_metadata?.name === 'string'
+        ? user.user_metadata.name
         : null;
-  const displayEmail = sessionUser?.email || '';
-  const displayName = (profileName || metadataName || displayEmail.split('@')[0] || 'Student').trim();
-  const avatarInitial = displayName.charAt(0).toUpperCase() || 'S';
-  const activeTierLabel = effectiveTier !== 'free' ? PLAN_SHORT_LABEL[effectiveTier] : 'Free Tier';
+  const displayEmail = user.email || '';
+  const displayName = (
+    profile?.full_name ||
+    metadataName ||
+    displayEmail.split('@')[0] ||
+    'Student'
+  ).trim();
 
+  return {
+    isSignedIn: true,
+    displayName,
+    displayEmail,
+    avatarInitial: displayName.charAt(0).toUpperCase() || 'S',
+    effectiveTier: profile ? getEffectiveTierAt(profile, nowMs) : 'free',
+  };
+}
+
+function DesktopSignedOutActions() {
+  return (
+    <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+      <ThemeToggle variant="icon" />
+      <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+        Sign In
+      </Link>
+      <Link href="/dashboard" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+        Start Practicing
+      </Link>
+    </div>
+  );
+}
+
+async function DesktopHeaderAuthActions() {
+  const auth = await getHomeAuthSummary();
+  if (!auth.isSignedIn) {
+    return <DesktopSignedOutActions />;
+  }
+
+  return (
+    <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+      <ThemeToggle variant="icon" />
+      <Link
+        href="/profile"
+        title={auth.displayEmail || 'Profile & Security'}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'sm' }),
+          'gap-2 px-2.5 text-foreground'
+        )}
+      >
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-foreground font-mono text-[10px] font-semibold text-background">
+          {auth.avatarInitial}
+        </span>
+        <span className="max-w-[130px] truncate text-xs font-medium">{auth.displayName}</span>
+      </Link>
+      <Link
+        href="/dashboard"
+        className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'gap-1.5')}
+      >
+        <span>Dashboard</span>
+        <ArrowRight className="size-3.5" />
+      </Link>
+    </div>
+  );
+}
+
+async function MobileHeaderAuthSlot() {
+  const auth = await getHomeAuthSummary();
+  return <HomeMobileMenu auth={auth} />;
+}
+
+function HeroSignedOutCta() {
+  return (
+    <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <Link
+        href="/tests"
+        className={cn(
+          buttonVariants({ variant: 'default', size: 'lg' }),
+          'h-11 w-full px-6 text-sm sm:w-auto'
+        )}
+      >
+        Launch Free Mock Exam
+        <ArrowRight className="size-4" />
+      </Link>
+      <Link
+        href="/academy"
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'lg' }),
+          'h-11 w-full px-6 text-sm sm:w-auto'
+        )}
+      >
+        Explore 5-Step Sprints
+      </Link>
+    </div>
+  );
+}
+
+async function HeroAuthCta() {
+  const auth = await getHomeAuthSummary();
+  if (!auth.isSignedIn) {
+    return <HeroSignedOutCta />;
+  }
+
+  return (
+    <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <Link
+        href="/dashboard"
+        className={cn(
+          buttonVariants({ variant: 'default', size: 'lg' }),
+          'h-11 w-full px-6 text-sm sm:w-auto'
+        )}
+      >
+        Open Dashboard
+        <ArrowRight className="size-4" />
+      </Link>
+      <Link
+        href="/tests"
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'lg' }),
+          'h-11 w-full px-6 text-sm sm:w-auto'
+        )}
+      >
+        Launch Mock Exam
+      </Link>
+    </div>
+  );
+}
+
+function FinalCtaSignedOutBody() {
+  return (
+    <>
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Ready to measure your real CD-IELTS readiness?
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Start with a full diagnostic mock test or jump directly into 5-step sprints.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/register" className={buttonVariants({ variant: 'default', size: 'lg' })}>
+          Create Free Account
+          <ArrowRight className="size-4" />
+        </Link>
+        <Link href="/pricing" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+          View Plans
+        </Link>
+      </div>
+    </>
+  );
+}
+
+async function FinalCtaAuthBody() {
+  const auth = await getHomeAuthSummary();
+  if (!auth.isSignedIn) {
+    return <FinalCtaSignedOutBody />;
+  }
+
+  return (
+    <>
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Ready to continue your CD-IELTS prep?
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Jump back into your overview dashboard, full mock tests, or 5-step sprints.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/dashboard" className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'gap-2')}>
+          <span>Go to Dashboard</span>
+          <ArrowRight className="size-4" />
+        </Link>
+        <Link
+          href={auth.effectiveTier === 'pro_1y' ? '/profile' : '/pricing'}
+          className={buttonVariants({ variant: 'outline', size: 'lg' })}
+        >
+          {auth.effectiveTier === 'pro_1y' ? 'Manage Account' : 'View Plans'}
+        </Link>
+      </div>
+    </>
+  );
+}
+
+async function FooterAuthLinks() {
+  const auth = await getHomeAuthSummary();
+  if (!auth.isSignedIn) {
+    return (
+      <Link href="/login" className="hover:text-foreground transition-colors">
+        Sign In
+      </Link>
+    );
+  }
+  return (
+    <>
+      <Link href="/dashboard" className="hover:text-foreground transition-colors">
+        Dashboard
+      </Link>
+      <Link href="/profile" className="hover:text-foreground transition-colors">
+        Account
+      </Link>
+    </>
+  );
+}
+
+export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-foreground selection:text-background">
       {/* Sticky Translucent Navigation */}
@@ -252,156 +316,14 @@ export default function Home() {
             </nav>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-            <ThemeToggle variant="icon" />
-            {sessionUser ? (
-              <>
-                <Link
-                  href="/profile"
-                  title={displayEmail || 'Profile & Security'}
-                  className={cn(
-                    buttonVariants({ variant: 'ghost', size: 'sm' }),
-                    'gap-2 px-2.5 text-foreground'
-                  )}
-                >
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-foreground font-mono text-[10px] font-semibold text-background">
-                    {avatarInitial}
-                  </span>
-                  <span className="max-w-[130px] truncate text-xs font-medium">
-                    {displayName}
-                  </span>
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'gap-1.5')}
-                >
-                  <span>Dashboard</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className={buttonVariants({ variant: 'default', size: 'sm' })}
-                >
-                  Start Practicing
-                </Link>
-              </>
-            )}
-          </div>
+          <Suspense fallback={<DesktopSignedOutActions />}>
+            <DesktopHeaderAuthActions />
+          </Suspense>
 
-          <div className="flex items-center gap-2 lg:hidden">
-            <ThemeToggle variant="icon" />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-            >
-              {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-            </Button>
-          </div>
+          <Suspense fallback={<HomeMobileMenu auth={SIGNED_OUT_SUMMARY} />}>
+            <MobileHeaderAuthSlot />
+          </Suspense>
         </div>
-
-        {mobileMenuOpen && (
-          <div className="border-t border-border bg-background px-4 py-4 lg:hidden">
-            <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-              {NAV_LINKS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-              <div className="flex items-center justify-between pb-2">
-                <span className="text-xs font-medium text-muted-foreground">Appearance</span>
-                <ThemeToggle variant="segmented" />
-              </div>
-              {sessionUser ? (
-                <>
-                  <Link
-                    href="/profile"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 transition-colors hover:bg-muted"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-foreground font-mono text-xs font-semibold text-background">
-                        {avatarInitial}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-foreground">
-                          {displayName}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {displayEmail}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant={effectiveTier !== 'free' ? 'info' : 'secondary'}
-                      className="shrink-0 text-[10px]"
-                    >
-                      {activeTierLabel}
-                    </Badge>
-                  </Link>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      buttonVariants({ variant: 'default', size: 'default' }),
-                      'w-full gap-1.5'
-                    )}
-                  >
-                    <span>Go to Dashboard</span>
-                    <ArrowRight className="size-4" />
-                  </Link>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="default"
-                    loading={signingOut}
-                    onClick={handleSignOut}
-                    className="w-full gap-1.5"
-                  >
-                    <LogOut className="size-3.5" />
-                    <span>{signingOut ? 'Signing Out...' : 'Sign Out'}</span>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(buttonVariants({ variant: 'outline', size: 'default' }), 'w-full')}
-                  >
-                    Sign In
-                  </Link>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(buttonVariants({ variant: 'default', size: 'default' }), 'w-full')}
-                  >
-                    Start Practicing
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
       </header>
 
       <main className="flex-1">
@@ -429,53 +351,9 @@ export default function Home() {
                 Practice inside a 1:1 British Council &amp; IDP computer-delivered simulator, eliminate Bangla L1 grammar and acoustic blindspots, and benchmark essays against examiner bands.
               </p>
 
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                {sessionUser ? (
-                  <>
-                    <Link
-                      href="/dashboard"
-                      className={cn(
-                        buttonVariants({ variant: 'default', size: 'lg' }),
-                        'h-11 w-full px-6 text-sm sm:w-auto'
-                      )}
-                    >
-                      Open Dashboard
-                      <ArrowRight className="size-4" />
-                    </Link>
-                    <Link
-                      href="/tests"
-                      className={cn(
-                        buttonVariants({ variant: 'outline', size: 'lg' }),
-                        'h-11 w-full px-6 text-sm sm:w-auto'
-                      )}
-                    >
-                      Launch Mock Exam
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href="/tests"
-                      className={cn(
-                        buttonVariants({ variant: 'default', size: 'lg' }),
-                        'h-11 w-full px-6 text-sm sm:w-auto'
-                      )}
-                    >
-                      Launch Free Mock Exam
-                      <ArrowRight className="size-4" />
-                    </Link>
-                    <Link
-                      href="/academy"
-                      className={cn(
-                        buttonVariants({ variant: 'outline', size: 'lg' }),
-                        'h-11 w-full px-6 text-sm sm:w-auto'
-                      )}
-                    >
-                      Explore 5-Step Sprints
-                    </Link>
-                  </>
-                )}
-              </div>
+              <Suspense fallback={<HeroSignedOutCta />}>
+                <HeroAuthCta />
+              </Suspense>
 
               <p className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                 <Monitor className="size-3.5" />
@@ -484,238 +362,7 @@ export default function Home() {
             </div>
 
             {/* Interactive 3-Tab Product Showcase */}
-            <div className="mx-auto mt-12 max-w-5xl">
-              <Tabs defaultValue="simulator" className="gap-0">
-                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                  {/* Window Header + Mode Tabs */}
-                  <div className="flex flex-col gap-3 border-b border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="size-2.5 rounded-full bg-border" aria-hidden="true" />
-                      <span className="size-2.5 rounded-full bg-border" aria-hidden="true" />
-                      <span className="size-2.5 rounded-full bg-border" aria-hidden="true" />
-                      <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-                        ieltsmaster.bd / exam-suite
-                      </span>
-                    </div>
-
-                    <TabsList className="w-full overflow-x-auto sm:w-auto">
-                      <TabsTrigger value="simulator">
-                        <Monitor className="size-3.5" />
-                        <span>CD-IELTS Simulator</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="radar">
-                        <Radar className="size-3.5" />
-                        <span>Bangla L1 Radar</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="examiner">
-                        <FileText className="size-3.5" />
-                        <span>Examiner Diff</span>
-                      </TabsTrigger>
-                    </TabsList>
-                  </div>
-
-                  {/* Tab 1: Authentic CD-IELTS Simulator Preview */}
-                  <TabsContent value="simulator" className="p-4 sm:p-5 bg-surface/40">
-                    <div className="overflow-hidden rounded-lg border border-border bg-[#ffffff] text-[#111827]">
-                      {/* Inspera Top Exam Bar (Authentic light clinical chrome) */}
-                      <div className="flex items-center justify-between border-b border-[#e5e7eb] bg-[#f8fafc] px-4 py-2 text-xs">
-                        <div className="flex items-center gap-3">
-                          <span className="font-semibold tracking-tight text-[#0f172a]">
-                            IELTS Academic Reading
-                          </span>
-                          <span className="hidden rounded bg-[#e2e8f0] px-2 py-0.5 font-mono text-[11px] text-[#334155] sm:inline-block">
-                            Part 1 · Questions 1–13
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 font-mono text-xs tabular-nums text-[#0f172a]">
-                          <span className="inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-white px-2 py-0.5">
-                            <Clock className="size-3 text-[#475569]" />
-                            58:14 left
-                          </span>
-                          <span className="hidden sm:inline-flex items-center gap-1 rounded border border-[#cbd5e1] bg-white px-2 py-0.5 text-[11px] text-[#334155]">
-                            <Highlighter className="size-3" />
-                            Highlight · Note
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Split-pane Reading Preview */}
-                      <div className="grid grid-cols-1 divide-y divide-[#e5e7eb] md:grid-cols-2 md:divide-x md:divide-y-0">
-                        <div className="p-4 sm:p-5 text-left">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
-                            Passage 1 · Urban Microclimates in Dhaka
-                          </p>
-                          <h3 className="mt-1.5 text-sm font-semibold text-[#0f172a]">
-                            Passive Cooling &amp; Monsoon Canopy Architecture
-                          </h3>
-                          <p className="mt-2.5 text-xs leading-relaxed text-[#334155]">
-                            While concrete densification elevated ambient evening temperatures by{' '}
-                            <mark className="rounded-xs bg-[#fef08a] px-0.5 text-[#0f172a]">
-                              3.4°C across central wards between 1998 and 2022
-                            </mark>
-                            , shaded courtyard typologies consistently retained cross-ventilation
-                            velocities sufficient for nocturnal cooling.
-                          </p>
-                          <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[#fde047] bg-[#fefce8] px-2 py-1 text-[11px] text-[#713f12]">
-                            <span>Note attached: Contrast between concrete vs courtyard trend</span>
-                          </div>
-                        </div>
-
-                        <div className="p-4 sm:p-5 text-left bg-[#fcfcfd]">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-[#0f172a]">
-                              Question 2 · TRUE / FALSE / NOT GIVEN
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#b45309]">
-                              <Flag className="size-3" />
-                              Review
-                            </span>
-                          </div>
-                          <p className="mt-2 text-xs leading-relaxed text-[#334155]">
-                            Shaded courtyard designs prevented evening heat retention less
-                            effectively than modern concrete blocks.
-                          </p>
-                          <div className="mt-3 grid grid-cols-3 gap-2">
-                            {['TRUE', 'FALSE', 'NOT GIVEN'].map((choice) => {
-                              const selected = choice === 'FALSE';
-                              return (
-                                <div
-                                  key={choice}
-                                  className={cn(
-                                    'rounded border px-2 py-1.5 text-center text-[11px] font-medium',
-                                    selected
-                                      ? 'border-[#0f172a] bg-[#0f172a] text-white'
-                                      : 'border-[#cbd5e1] bg-white text-[#334155]'
-                                  )}
-                                >
-                                  {choice}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Inspera Footer Number Strip */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e7eb] bg-[#f8fafc] px-4 py-2">
-                        <div className="flex items-center gap-1 font-mono text-[11px] tabular-nums">
-                          {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
-                            <span
-                              key={num}
-                              className={cn(
-                                'inline-flex size-6 items-center justify-center rounded border text-[11px]',
-                                num === 1
-                                  ? 'border-[#0f172a] bg-[#0f172a] text-white'
-                                  : num === 2
-                                    ? 'border-[#d97706] bg-[#fef3c7] text-[#92400e]'
-                                    : 'border-[#cbd5e1] bg-white text-[#475569]'
-                              )}
-                            >
-                              {num}
-                            </span>
-                          ))}
-                          <span className="px-1 text-[#64748b]">… 40</span>
-                        </div>
-                        <span className="text-[11px] text-[#64748b]">
-                          1:1 Inspera light paper fidelity · Auto-saved every keystroke
-                        </span>
-                      </div>
-                    </div>
-                  </TabsContent>
-
-                  {/* Tab 2: Bangla L1 Radar Preview */}
-                  <TabsContent value="radar" className="p-4 sm:p-5">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {BLINDSPOT_ROWS.map((row) => (
-                        <div
-                          key={row.code}
-                          className="flex flex-col justify-between gap-2 rounded-lg border border-border bg-background p-4 text-left"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-medium text-muted-foreground">
-                              {row.code}
-                            </span>
-                            <Badge variant={row.severity} className="tabular-nums">
-                              {row.impact}
-                            </Badge>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{row.pattern}</p>
-                            <p className="mt-1 font-mono text-xs text-muted-foreground">
-                              {row.example}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </TabsContent>
-
-                  {/* Tab 3: Examiner Diff Preview */}
-                  <TabsContent value="examiner" className="p-4 sm:p-5">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                      <div className="rounded-lg border border-border bg-background p-4 text-left md:col-span-8">
-                        <div className="flex items-center justify-between border-b border-border pb-2.5">
-                          <span className="font-mono text-[11px] font-medium text-muted-foreground">
-                            TASK 2 · CLICHÉ &amp; GRAMMAR DIFF
-                          </span>
-                          <Badge variant="warning">Coach Cliché Detected</Badge>
-                        </div>
-                        <div className="mt-3 space-y-3 text-xs leading-relaxed">
-                          <div className="rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-muted-foreground">
-                            <span className="font-mono text-[10px] uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                              Original Draft
-                            </span>
-                            <p className="mt-1 text-foreground">
-                              <span className="line-through text-rose-600 dark:text-rose-400">
-                                Every coin has two sides, and in this day and age, a plethora of
-                              </span>{' '}
-                              commuters depend on private vehicles.
-                            </p>
-                          </div>
-                          <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-muted-foreground">
-                            <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                              Band 7.5+ Revision
-                            </span>
-                            <p className="mt-1 text-foreground">
-                              Despite expanding metro lines, a growing proportion of urban commuters still rely on private cars due to fragmented feeder transit.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col justify-between rounded-lg border border-border bg-background p-4 text-left md:col-span-4">
-                        <div>
-                          <span className="font-mono text-[11px] font-medium text-muted-foreground">
-                            ESTIMATED BAND
-                          </span>
-                          <div className="mt-1 flex items-baseline gap-2">
-                            <span className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-foreground">
-                              7.5
-                            </span>
-                            <span className="text-xs text-muted-foreground">Cambridge Rubric</span>
-                          </div>
-                        </div>
-                        <div className="mt-4 space-y-2 border-t border-border pt-3 text-xs">
-                          {[
-                            ['Task Response', '7.5'],
-                            ['Coherence & Cohesion', '7.5'],
-                            ['Lexical Resource', '7.0'],
-                            ['Grammar Range & Acc.', '7.5'],
-                          ].map(([label, score]) => (
-                            <div key={label} className="flex items-center justify-between">
-                              <span className="text-muted-foreground">{label}</span>
-                              <span className="font-mono font-medium tabular-nums text-foreground">
-                                {score}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-                </div>
-              </Tabs>
-            </div>
+            <HeroShowcaseTabs />
           </div>
         </section>
 
@@ -806,59 +453,9 @@ export default function Home() {
         {/* Final CTA Strip */}
         <section className="border-t border-border bg-surface/50">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:flex-row sm:items-center sm:px-6">
-            {sessionUser ? (
-              <>
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                    Ready to continue your CD-IELTS prep?
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Jump back into your overview dashboard, full mock tests, or 5-step sprints.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/dashboard"
-                    className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'gap-2')}
-                  >
-                    <span>Go to Dashboard</span>
-                    <ArrowRight className="size-4" />
-                  </Link>
-                  <Link
-                    href={effectiveTier === 'pro_1y' ? '/profile' : '/pricing'}
-                    className={buttonVariants({ variant: 'outline', size: 'lg' })}
-                  >
-                    {effectiveTier === 'pro_1y' ? 'Manage Account' : 'View Plans'}
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                    Ready to measure your real CD-IELTS readiness?
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Start with a full diagnostic mock test or jump directly into 5-step sprints.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/register"
-                    className={buttonVariants({ variant: 'default', size: 'lg' })}
-                  >
-                    Create Free Account
-                    <ArrowRight className="size-4" />
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className={buttonVariants({ variant: 'outline', size: 'lg' })}
-                  >
-                    View Plans
-                  </Link>
-                </div>
-              </>
-            )}
+            <Suspense fallback={<FinalCtaSignedOutBody />}>
+              <FinalCtaAuthBody />
+            </Suspense>
           </div>
         </section>
       </main>
@@ -885,20 +482,15 @@ export default function Home() {
             <Link href="/terms" className="hover:text-foreground transition-colors">
               Terms
             </Link>
-            {sessionUser ? (
-              <>
-                <Link href="/dashboard" className="hover:text-foreground transition-colors">
-                  Dashboard
+            <Suspense
+              fallback={
+                <Link href="/login" className="hover:text-foreground transition-colors">
+                  Sign In
                 </Link>
-                <Link href="/profile" className="hover:text-foreground transition-colors">
-                  Account
-                </Link>
-              </>
-            ) : (
-              <Link href="/login" className="hover:text-foreground transition-colors">
-                Sign In
-              </Link>
-            )}
+              }
+            >
+              <FooterAuthLinks />
+            </Suspense>
             <ThemeToggle variant="segmented" />
           </div>
         </div>

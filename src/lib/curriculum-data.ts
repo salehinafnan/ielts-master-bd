@@ -85,62 +85,7 @@ export interface AcademyLesson {
 
 export { BANNED_CLICHES_DICTIONARY, type BannedClicheItem } from '@/lib/banned-cliches';
 
-export const TOP_10_LETHAL_SPELLINGS: {
-  correct: string;
-  misspellings: string[];
-  tip: string;
-}[] = [
-  {
-    correct: 'Accommodation',
-    misspellings: ['Acommodation', 'Accomodation'],
-    tip: 'Double C and Double M (2 Cs, 2 Ms).',
-  },
-  {
-    correct: 'Environment',
-    misspellings: ['Enviroment'],
-    tip: 'Don\'t drop the silent "n" before "m" (iron in environment).',
-  },
-  {
-    correct: 'Government',
-    misspellings: ['Goverment'],
-    tip: 'Keep the "n" in "govern" + "ment".',
-  },
-  {
-    correct: 'Millennium',
-    misspellings: ['Millenium', 'Milenium'],
-    tip: 'Double L and Double N (1,000 years).',
-  },
-  {
-    correct: 'Occurrence',
-    misspellings: ['Occurence', 'Ocurrence'],
-    tip: 'Double C, Double R, ends in -ence.',
-  },
-  {
-    correct: 'Necessary',
-    misspellings: ['Necesary', 'Neccessary'],
-    tip: 'One Collar (1 C) and Two Socks (2 Ss).',
-  },
-  {
-    correct: 'Restaurant',
-    misspellings: ['Resturant', 'Restaurent'],
-    tip: 'au in the middle, ant at the end (rest-au-rant).',
-  },
-  {
-    correct: 'Colleague',
-    misspellings: ['Collegue', 'Coleague'],
-    tip: 'Double L, ea before gue.',
-  },
-  {
-    correct: 'Privilege',
-    misspellings: ['Priviledge', 'Privelege'],
-    tip: 'No "d" before the "g" (priv-i-lege).',
-  },
-  {
-    correct: 'Maintenance',
-    misspellings: ['Maintainance'],
-    tip: 'Changes from "maintain" to "main-ten-ance".',
-  },
-];
+export { TOP_10_LETHAL_SPELLINGS, type LethalSpellingItem } from '@/lib/lethal-spellings';
 
 export const ACADEMY_LESSONS: AcademyLesson[] = [
   {
@@ -1270,3 +1215,18 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     },
   },
 ];
+
+export function getAcademyLessonWithNext(lessonId: string): {
+  lesson: AcademyLesson | null;
+  nextLesson: { id: string; code: string; title: string } | null;
+} {
+  const index = ACADEMY_LESSONS.findIndex((l) => l.id === lessonId);
+  if (index === -1) {
+    return { lesson: null, nextLesson: null };
+  }
+  const next = ACADEMY_LESSONS[index + 1];
+  return {
+    lesson: ACADEMY_LESSONS[index],
+    nextLesson: next ? { id: next.id, code: next.code, title: next.title } : null,
+  };
+}
