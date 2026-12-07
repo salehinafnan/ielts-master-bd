@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isSubscriptionActive } from '@/lib/utils';
+import { maskCompletionPrompt } from '@/lib/test-content';
 
 interface RawQuestion {
   questionNumber?: number;
@@ -82,7 +83,7 @@ export async function GET(
             ? sec.questions.map((q) => ({
                 questionNumber: q.questionNumber,
                 category: q.category,
-                promptText: q.promptText,
+                promptText: maskCompletionPrompt(q.category, q.promptText),
                 options: q.options,
                 correctAnswers: [],
                 explanation: '',

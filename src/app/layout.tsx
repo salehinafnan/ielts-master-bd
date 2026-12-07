@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: '%s | IELTS Master BD',
   },
   description:
-    'Official CD-IELTS exam engine simulation, load-shedding resilience, Cambridge answer key grader, and instant Gemini AI band evaluation for Bangladeshi students.',
+    'Realistic CD-IELTS exam simulation, load-shedding resilience, Cambridge answer key grader, and instant Gemini AI band evaluation for Bangladeshi students.',
   applicationName: 'IELTS Master BD',
   verification: {
     google: 'A6Iu1YNOKqnbdi_as0c2_k_iR12PKd1ORVG5cPLQ1IM',

@@ -11,6 +11,7 @@ import {
   type RawAttemptRecord,
 } from '@/lib/ielts-metrics';
 import { DashboardClient } from '@/components/dashboard/DashboardClient';
+import { isAnswerKeyTrusted } from '@/lib/test-content';
 
 async function DashboardServer() {
   const { user, profile } = await getServerUserAndProfile();
@@ -39,7 +40,9 @@ async function DashboardServer() {
   const supabase = await createClient();
   const { data: attemptsData } = await supabase
     .from('test_attempts')
-    .select('id, test_id, module_type, band_score, raw_score, weakness_breakdown_json, completed_at')
+    .select(
+      'id, test_id, module_type, band_score, raw_score, weakness_breakdown_json, completed_at, writing_task:user_answers_json->taskNumber'
+    )
     .eq('user_id', user.id)
     .order('completed_at', { ascending: false })
     .limit(200);
@@ -51,17 +54,21 @@ async function DashboardServer() {
     );
 
     const titleMap: Record<string, string> = {};
+    const untrustedTestIds = new Set<string>();
     if (testIds.length > 0) {
       try {
         const adminDb = createAdminClient();
         const { data: testsData } = await adminDb
           .from('tests')
-          .select('id, title')
+          .select('id, title, test_category, answer_key_verified:content_json->answerKeyVerified')
           .in('id', testIds);
 
         if (testsData) {
           testsData.forEach((t) => {
             titleMap[String(t.id)] = String(t.title);
+            if (!isAnswerKeyTrusted(t)) {
+              untrustedTestIds.add(String(t.id));
+            }
           });
         }
       } catch {
@@ -80,6 +87,8 @@ async function DashboardServer() {
         completed_at: String(a.completed_at),
         test_title: titleMap[String(a.test_id)] || `${mod.toUpperCase()} Practice Test`,
         weakness_breakdown_json: a.weakness_breakdown_json,
+        writing_task: mod === 'writing' ? Number(a.writing_task) || null : null,
+        excluded_from_analytics: untrustedTestIds.has(String(a.test_id)),
       };
     });
   }

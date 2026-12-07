@@ -30,6 +30,7 @@ import {
   FileCheck,
   Printer,
   Sparkles,
+  AlertTriangle,
 } from 'lucide-react';
 
 export interface AttemptRecord {
@@ -60,10 +61,13 @@ export function ExamResultsClient({
   attempt,
   testTitle,
   questions,
+  answerKeyWithdrawn = false,
 }: {
   attempt: AttemptRecord;
   testTitle: string | null;
   questions: QuestionItem[];
+  /** The key this attempt was graded against has been withdrawn as unverified. */
+  answerKeyWithdrawn?: boolean;
 }) {
   const [filterMode, setFilterMode] = useState<'all' | 'incorrect' | 'correct'>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Record<number, boolean>>({});
@@ -118,6 +122,13 @@ export function ExamResultsClient({
       ? (attempt.ai_feedback_json as AIWritingEvaluation)
       : null;
 
+  // Task 1 is marked on Task Achievement, Task 2 on Task Response.
+  const writingTaskNumber =
+    attempt.module_type === 'writing'
+      ? Number((attempt.user_answers_json as { taskNumber?: unknown } | null)?.taskNumber)
+      : null;
+  const taskCriterionLabel = writingTaskNumber === 1 ? 'Task Achievement' : 'Task Response';
+
   const aiSpeaking =
     attempt.module_type === 'speaking' && attempt.ai_feedback_json
       ? (attempt.ai_feedback_json as AISpeakingEvaluation)
@@ -154,7 +165,7 @@ export function ExamResultsClient({
               onClick={() => window.print()}
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print TRF</span>
+              <span>Print Report</span>
             </Button>
             <ThemeToggle variant="icon" />
           </div>
@@ -162,11 +173,11 @@ export function ExamResultsClient({
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8 print:max-w-none print:px-0 print:py-2">
-        {/* Print-only Official TRF masthead */}
+        {/* Print-only practice report masthead */}
         <div className="hidden print:flex items-center justify-between border-b-2 border-neutral-900 pb-4 mb-4">
           <div>
             <div className="text-base font-bold tracking-tight text-neutral-900">
-              IELTS MASTER BD — CANDIDATE TEST REPORT FORM (TRF)
+              IELTS MASTER BD — PRACTICE SCORE REPORT (NOT AN OFFICIAL IELTS RESULT)
             </div>
             <div className="text-xs text-neutral-600 font-mono">
               Ref: {attempt.id.slice(0, 8).toUpperCase()} · Module: {attempt.module_type.toUpperCase()}
@@ -178,7 +189,21 @@ export function ExamResultsClient({
           </div>
         </div>
 
-        {/* TRF HERO CARD */}
+        {answerKeyWithdrawn && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200 print:border-neutral-400 print:text-neutral-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p className="leading-relaxed">
+              <strong>This score isn&apos;t reliable.</strong> The answer key it was marked against
+              was withdrawn because it hadn&apos;t been checked against the printed book. The score
+              is left out of your dashboard band and weakness analysis.
+            </p>
+          </div>
+        )}
+
+        {/* SCORE HERO CARD */}
         <Card className="print:border-neutral-300 print:shadow-none print:break-inside-avoid">
           <CardContent className="flex flex-col items-center justify-between gap-6 p-6 sm:p-8 md:flex-row">
             <div className="space-y-2 text-center md:text-left">
@@ -187,7 +212,7 @@ export function ExamResultsClient({
                 <span>IELTS {attempt.module_type.toUpperCase()} Assessment Report</span>
               </Badge>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground print:text-black">
-                {testTitle || 'Official Test Performance Score'}
+                {testTitle || 'Practice Test Score'}
               </h1>
               <p className="font-mono text-xs text-muted-foreground print:text-neutral-600">
                 Completed on {completedDate.toLocaleDateString()} at{' '}
@@ -235,7 +260,7 @@ export function ExamResultsClient({
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {(
                 [
-                  { label: 'Task Response', metric: aiWriting.taskResponse },
+                  { label: taskCriterionLabel, metric: aiWriting.taskResponse },
                   { label: 'Coherence & Cohesion', metric: aiWriting.coherenceCohesion },
                   { label: 'Lexical Resource', metric: aiWriting.lexicalResource },
                   { label: 'Grammatical Range', metric: aiWriting.grammaticalRange },
@@ -405,7 +430,7 @@ export function ExamResultsClient({
                 <span>Question Category Accuracy Breakdown</span>
               </CardTitle>
               <CardDescription>
-                Accuracy grouped by official Cambridge question type.
+                Accuracy grouped by IELTS question type.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 p-6">
@@ -525,14 +550,14 @@ export function ExamResultsClient({
               {questions
                 .filter((q) => {
                   const uAns = userAnswers[q.questionNumber] || '';
-                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers);
+                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers, q.category);
                   if (filterMode === 'incorrect') return !isCorrect;
                   if (filterMode === 'correct') return isCorrect;
                   return true;
                 })
                 .map((q) => {
                   const uAns = userAnswers[q.questionNumber] || '';
-                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers);
+                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers, q.category);
                   const isExpanded = Boolean(expandedQuestions[q.questionNumber]);
 
                   return (

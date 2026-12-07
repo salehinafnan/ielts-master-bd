@@ -110,95 +110,161 @@ export function getMinimumRawForObjectiveBand(
 }
 
 /**
- * Enforce criterion half-band clamping and official 4-criterion average rounding
- * for AI Writing evaluations before saving or rendering.
+ * IELTS examiners award each Writing/Speaking criterion as a WHOLE band (0–9).
+ * Clamp to [0, 9] and round to the nearest whole band, with an exact .5 going
+ * down so the AI never inflates a borderline criterion.
+ */
+export function roundCriterionBand(val: number): number {
+  if (!Number.isFinite(val) || val <= 0) return 0;
+  if (val >= 9) return 9;
+  return Math.ceil(val - 0.5);
+}
+
+type CriterionScore = { band: number; feedback: string };
+
+function normalizeCriterion<T extends CriterionScore | undefined | null>(c: T): T {
+  if (!c) return c;
+  return { ...c, band: roundCriterionBand(Number(c.band)) };
+}
+
+/**
+ * The overall band for a set of four criteria is their mean, rounded with the
+ * official .25 / .75 rule.
+ */
+function averageCriteria(criteria: Array<CriterionScore | undefined | null>, fallback: unknown): number {
+  const bands = criteria
+    .map((c) => (c && Number.isFinite(Number(c.band)) ? roundCriterionBand(Number(c.band)) : null))
+    .filter((b): b is number => b !== null);
+  return bands.length === 4
+    ? roundIeltsBand(bands.reduce((acc, b) => acc + b, 0) / 4)
+    : roundIeltsBand(Number(fallback));
+}
+
+/**
+ * Enforce whole-band criterion scores and the 4-criterion average for one
+ * AI-graded Writing task before saving or rendering.
+ *
+ * Note: `taskResponse` holds Task Achievement for Task 1 and Task Response for
+ * Task 2 (one field, two official criterion names).
  */
 export function normalizeWritingEvaluation(evalData: AIWritingEvaluation): AIWritingEvaluation {
-  const criteria = [
-    evalData.taskResponse,
-    evalData.coherenceCohesion,
-    evalData.lexicalResource,
-    evalData.grammaticalRange,
-  ];
-  const bands = criteria
-    .map((c) => (c && Number.isFinite(Number(c.band)) ? roundIeltsBand(Number(c.band)) : null))
-    .filter((b): b is number => b !== null);
-
-  const computedOverall =
-    bands.length === 4
-      ? roundIeltsBand(bands.reduce((acc, b) => acc + b, 0) / 4)
-      : roundIeltsBand(Number(evalData.overallBand));
-
   return {
     ...evalData,
-    overallBand: computedOverall,
-    taskResponse: evalData.taskResponse
-      ? { ...evalData.taskResponse, band: roundIeltsBand(Number(evalData.taskResponse.band)) }
-      : evalData.taskResponse,
-    coherenceCohesion: evalData.coherenceCohesion
-      ? {
-          ...evalData.coherenceCohesion,
-          band: roundIeltsBand(Number(evalData.coherenceCohesion.band)),
-        }
-      : evalData.coherenceCohesion,
-    lexicalResource: evalData.lexicalResource
-      ? { ...evalData.lexicalResource, band: roundIeltsBand(Number(evalData.lexicalResource.band)) }
-      : evalData.lexicalResource,
-    grammaticalRange: evalData.grammaticalRange
-      ? {
-          ...evalData.grammaticalRange,
-          band: roundIeltsBand(Number(evalData.grammaticalRange.band)),
-        }
-      : evalData.grammaticalRange,
+    overallBand: averageCriteria(
+      [
+        evalData.taskResponse,
+        evalData.coherenceCohesion,
+        evalData.lexicalResource,
+        evalData.grammaticalRange,
+      ],
+      evalData.overallBand
+    ),
+    taskResponse: normalizeCriterion(evalData.taskResponse),
+    coherenceCohesion: normalizeCriterion(evalData.coherenceCohesion),
+    lexicalResource: normalizeCriterion(evalData.lexicalResource),
+    grammaticalRange: normalizeCriterion(evalData.grammaticalRange),
   };
 }
 
 /**
- * Enforce criterion half-band clamping and official 4-criterion average rounding
- * for AI Speaking evaluations before saving or rendering.
+ * Enforce whole-band criterion scores and the official 4-criterion average for
+ * AI Speaking evaluations before saving or rendering.
  */
 export function normalizeSpeakingEvaluation(evalData: AISpeakingEvaluation): AISpeakingEvaluation {
-  const criteria = [
-    evalData.fluencyCoherence,
-    evalData.lexicalResource,
-    evalData.grammaticalRange,
-    evalData.pronunciation,
-  ];
-  const bands = criteria
-    .map((c) => (c && Number.isFinite(Number(c.band)) ? roundIeltsBand(Number(c.band)) : null))
-    .filter((b): b is number => b !== null);
-
-  const computedOverall =
-    bands.length === 4
-      ? roundIeltsBand(bands.reduce((acc, b) => acc + b, 0) / 4)
-      : roundIeltsBand(Number(evalData.overallBand));
-
   return {
     ...evalData,
-    overallBand: computedOverall,
-    fluencyCoherence: evalData.fluencyCoherence
-      ? {
-          ...evalData.fluencyCoherence,
-          band: roundIeltsBand(Number(evalData.fluencyCoherence.band)),
-        }
-      : evalData.fluencyCoherence,
-    lexicalResource: evalData.lexicalResource
-      ? { ...evalData.lexicalResource, band: roundIeltsBand(Number(evalData.lexicalResource.band)) }
-      : evalData.lexicalResource,
-    grammaticalRange: evalData.grammaticalRange
-      ? {
-          ...evalData.grammaticalRange,
-          band: roundIeltsBand(Number(evalData.grammaticalRange.band)),
-        }
-      : evalData.grammaticalRange,
-    pronunciation: evalData.pronunciation
-      ? { ...evalData.pronunciation, band: roundIeltsBand(Number(evalData.pronunciation.band)) }
-      : evalData.pronunciation,
+    overallBand: averageCriteria(
+      [
+        evalData.fluencyCoherence,
+        evalData.lexicalResource,
+        evalData.grammaticalRange,
+        evalData.pronunciation,
+      ],
+      evalData.overallBand
+    ),
+    fluencyCoherence: normalizeCriterion(evalData.fluencyCoherence),
+    lexicalResource: normalizeCriterion(evalData.lexicalResource),
+    grammaticalRange: normalizeCriterion(evalData.grammaticalRange),
+    pronunciation: normalizeCriterion(evalData.pronunciation),
   };
+}
+
+/**
+ * Combine Task 1 and Task 2 into one Writing band. Task 2 carries twice the
+ * weight of Task 1. IELTS does not publish its exact Writing rounding rule, so
+ * this uses the standard half-band rounding as an approximation.
+ */
+export function combineWritingTaskBands(task1Band: number | null, task2Band: number | null): number | null {
+  if (task1Band === null && task2Band === null) return null;
+  if (task1Band === null) return roundIeltsBand(task2Band as number);
+  if (task2Band === null) return roundIeltsBand(task1Band);
+  return roundIeltsBand((task1Band + 2 * task2Band) / 3);
+}
+
+/** Question types where the student picks from a fixed list (letters, numerals, T/F/NG). */
+const OPTION_CATEGORIES: ReadonlySet<QuestionCategory> = new Set<QuestionCategory>([
+  'TFNG',
+  'YNNG',
+  'MCQ_SINGLE',
+  'MCQ_MULTIPLE',
+  'MATCHING_HEADINGS',
+]);
+
+export function isOptionCategory(category: QuestionCategory | string | undefined): boolean {
+  return category !== undefined && OPTION_CATEGORIES.has(category as QuestionCategory);
 }
 
 function cleanAnswer(val: string): string {
   return val.trim().toLowerCase().replace(/[.,]+$/, '').trim();
+}
+
+/**
+ * Normalise a typed (gap-fill) answer the way an IELTS marker reads it:
+ * case-insensitive, curly quotes and dashes unified, thousands separators
+ * ignored ("1,500" = "1500"), abbreviation dots ignored ("St. John's" =
+ * "St John's") while decimal points are kept ("3.5").
+ */
+export function normalizeTypedAnswer(val: string): string {
+  return val
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/[‐-―−]/g, '-')
+    .replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1')
+    .replace(/\.(?!\d)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[,;:!?]+$/, '')
+    .trim();
+}
+
+const MAX_OPTIONAL_GROUPS = 4;
+
+/**
+ * Expand answer-key notation for optional words: "(the) royal court" accepts
+ * both "the royal court" and "royal court". Up to four optional groups.
+ */
+export function expandOptionalWords(answer: string, depth = 0): string[] {
+  const match = answer.match(/\(([^()]*)\)/);
+  if (!match || match.index === undefined || depth >= MAX_OPTIONAL_GROUPS) {
+    return [answer];
+  }
+  const before = answer.slice(0, match.index);
+  const after = answer.slice(match.index + match[0].length);
+  return [
+    ...expandOptionalWords(`${before}${match[1]}${after}`, depth + 1),
+    ...expandOptionalWords(`${before}${after}`, depth + 1),
+  ];
+}
+
+function checkTypedAnswer(userAnswer: string, acceptableAnswers: string[]): boolean {
+  const user = normalizeTypedAnswer(userAnswer);
+  if (!user) return false;
+  return acceptableAnswers.some((acceptable) =>
+    expandOptionalWords(String(acceptable)).some(
+      (variant) => normalizeTypedAnswer(variant) === user
+    )
+  );
 }
 
 function normalizeMultiAnswerTokens(val: string): string[] | null {
@@ -224,48 +290,67 @@ export function extractOptionToken(val: string): string {
   return cleanAnswer(trimmed);
 }
 
-export function checkObjectiveAnswer(userAnswer: string, acceptableAnswers: string[]): boolean {
+/**
+ * Mark one answer.
+ *
+ * - Typed answers (FILL_BLANKS, SUMMARY_COMPLETION, and anything not in the
+ *   option list) are compared as whole strings, never reduced to an option
+ *   letter, so "St. John's" can no longer match "St. Mary's" and "cornmeal,
+ *   maize" (hedging with two answers) is wrong.
+ * - Option answers (T/F/NG, Y/N/NG, MCQ, headings) compare option tokens.
+ * - Only MCQ_MULTIPLE treats several acceptable answers as a required set.
+ */
+export function checkObjectiveAnswer(
+  userAnswer: string,
+  acceptableAnswers: string[],
+  category: QuestionCategory | string
+): boolean {
   if (!userAnswer || !acceptableAnswers || acceptableAnswers.length === 0) {
     return false;
   }
+
+  if (!isOptionCategory(category)) {
+    return checkTypedAnswer(userAnswer, acceptableAnswers);
+  }
+
   const cleanedUser = cleanAnswer(userAnswer);
   if (!cleanedUser) {
     return false;
   }
 
   const userToken = extractOptionToken(userAnswer);
-  const userMulti = normalizeMultiAnswerTokens(userAnswer);
 
-  if (userMulti && acceptableAnswers.length > 1) {
-    const normalizedAcceptables = Array.from(
-      new Set(acceptableAnswers.map((a) => extractOptionToken(a)).filter(Boolean))
-    ).sort();
-    if (
-      normalizedAcceptables.length === userMulti.length &&
-      normalizedAcceptables.every((tok, idx) => tok === userMulti[idx])
-    ) {
-      return true;
-    }
+  if (category !== 'MCQ_MULTIPLE') {
+    return acceptableAnswers.some((acceptable) => {
+      const cleanedAcc = cleanAnswer(acceptable);
+      const accToken = extractOptionToken(acceptable);
+      return (
+        cleanedAcc === cleanedUser ||
+        accToken === userToken ||
+        cleanedAcc === userToken ||
+        accToken === cleanedUser
+      );
+    });
   }
 
-  return acceptableAnswers.some((acceptable) => {
-    const cleanedAcc = cleanAnswer(acceptable);
-    const accToken = extractOptionToken(acceptable);
-    if (
-      cleanedAcc === cleanedUser ||
-      accToken === userToken ||
-      cleanedAcc === userToken ||
-      accToken === cleanedUser
-    ) {
-      return true;
-    }
+  // MCQ_MULTIPLE: the answer is a set of letters, e.g. "A, C". Every required
+  // letter must be chosen and nothing extra.
+  const userSet = normalizeMultiAnswerTokens(userAnswer) ?? [userToken];
+  const matchesSet = (expected: string[]) =>
+    expected.length === userSet.length && expected.every((tok, idx) => tok === userSet[idx]);
 
-    const accMulti = normalizeMultiAnswerTokens(acceptable);
-    if (userMulti && accMulti && userMulti.length === accMulti.length) {
-      return userMulti.every((tok, idx) => tok === accMulti[idx]);
-    }
-    return false;
-  });
+  // Key written as whole sets, e.g. ["A, C"] (or several acceptable sets).
+  if (acceptableAnswers.some((a) => normalizeMultiAnswerTokens(a) !== null)) {
+    return acceptableAnswers.some((a) =>
+      matchesSet(normalizeMultiAnswerTokens(a) ?? [extractOptionToken(a)])
+    );
+  }
+
+  // Key written as the list of required letters, e.g. ["A", "C"].
+  const required = Array.from(
+    new Set(acceptableAnswers.map((a) => extractOptionToken(a)).filter(Boolean))
+  ).sort();
+  return matchesSet(required);
 }
 
 const CATEGORY_RECOMMENDATIONS: Record<QuestionCategory, string> = {
@@ -293,7 +378,7 @@ export function generateWeaknessBreakdown(
     }
     breakdown[q.category].total += 1;
     const answer = userAnswers[q.questionNumber];
-    if (answer && checkObjectiveAnswer(answer, q.correctAnswers)) {
+    if (answer && checkObjectiveAnswer(answer, q.correctAnswers, q.category)) {
       breakdown[q.category].correct += 1;
     }
   }

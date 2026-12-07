@@ -73,7 +73,12 @@ function ReadingExamContent() {
           setTestTitle(data.title);
           const parsedContent = data.content_json as ReadingListeningTestContent;
           setContent(parsedContent);
-          initExam(`${testId}:reading`, 3600);
+          if (initExam(`${testId}:reading`, 3600) === 'expired') {
+            appToast.info(
+              'Time ran out while you were away',
+              'Your saved answers are being submitted now.'
+            );
+          }
         }
       } catch (err: unknown) {
         if (isMounted) {

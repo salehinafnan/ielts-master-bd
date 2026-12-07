@@ -42,26 +42,26 @@ VALUES (
           "category": "TFNG",
           "promptText": "Mayan chocolate drinks were sweetened with sugar cane.",
           "correctAnswers": ["FALSE", "F"],
-          "explanation": "Paragraph 2 states the drink was 'a bitter, frothy liquid' mixed with water, chili peppers, and cornmeal. Sugar cane was not introduced until European contact."
+          "explanation": "Paragraph 2 says Mayan chocolate was 'consumed exclusively as a bitter, frothy liquid', unlike today's sweet chocolate. A drink that was only ever bitter was not sweetened, so the statement contradicts the passage. Sugar appears only later, when Spanish chefs added it."
         },
         {
           "questionNumber": 3,
           "category": "TFNG",
-          "promptText": "Cacao beans were occasionally used as a form of currency in Mesoamerican markets.",
+          "promptText": "Cacao beans could be used to pay for goods in Aztec markets.",
           "correctAnswers": ["TRUE", "T"],
-          "explanation": "Paragraph 3 explicitly confirms: 'cacao beans were rare, prized, and portable, they functioned as an official currency throughout Mesoamerica.'"
+          "explanation": "Paragraph 3: cacao beans 'functioned as an official currency', and in Aztec markets 'one could purchase a turkey hen for one hundred cacao beans'."
         },
         {
           "questionNumber": 4,
           "category": "TFNG",
-          "promptText": "Christopher Columbus immediately recognized the commercial value of cacao upon finding it.",
+          "promptText": "The Spanish explorers liked the taste of the cacao drink as soon as they tried it.",
           "correctAnswers": ["FALSE", "F"],
-          "explanation": "Paragraph 4 explains that Spanish explorers initially found the unsweetened beverage repulsive until sweetened with cane sugar in Spain."
+          "explanation": "Paragraph 4: Spanish explorers 'initially found the unsweetened beverage repulsive'. Finding it repulsive at first is the opposite of liking it immediately."
         },
         {
           "questionNumber": 5,
           "category": "TFNG",
-          "promptText": "Spanish conquerors kept the preparation of chocolate secret from other European nations for over a century.",
+          "promptText": "Spain kept the method of preparing chocolate secret from other European countries for more than a hundred years.",
           "correctAnswers": ["TRUE", "T"],
           "explanation": "Paragraph 4 states: 'For over a century, Spain kept the secret of chocolate preparation hidden from rival European powers.'"
         },
@@ -75,51 +75,51 @@ VALUES (
         {
           "questionNumber": 7,
           "category": "TFNG",
-          "promptText": "Solid chocolate bars became affordable to working-class Europeans during the late nineteenth century.",
-          "correctAnswers": ["TRUE", "T"],
-          "explanation": "Paragraph 5 details the mass-production transition: 'The transformation of chocolate from a luxury liquid into an accessible solid food occurred during the Industrial Revolution.'"
+          "promptText": "The first chocolate bar made by J.S. Fry & Sons sold well as soon as it appeared.",
+          "correctAnswers": ["NOT GIVEN", "NG"],
+          "explanation": "Paragraph 5 says Fry & Sons cast 'the first commercially mass-produced chocolate bar' in 1847, but it says nothing about how well the bar sold. Mass production does not prove commercial success."
         },
         {
           "questionNumber": 8,
           "category": "FILL_BLANKS",
-          "promptText": "Ancient Mesoamericans mixed ground cacao with water, chili peppers, and [cornmeal] to create a sacred beverage.",
-          "correctAnswers": ["cornmeal", "maize"],
-          "explanation": "Paragraph 2 notes they mixed the paste with 'water, fiery chili peppers, and cornmeal'."
+          "promptText": "The Maya mixed ground cacao with water, chili peppers and __________ to make a drink.",
+          "correctAnswers": ["cornmeal"],
+          "explanation": "Paragraph 2: they mixed the paste 'with water, fiery chili peppers, and cornmeal'. Answers must be words from the passage, so 'maize' is not accepted."
         },
         {
           "questionNumber": 9,
           "category": "FILL_BLANKS",
-          "promptText": "In seventeenth-century Europe, high prices meant chocolate was restricted to the [royal court] and nobility.",
-          "correctAnswers": ["royal court", "aristocracy"],
-          "explanation": "Paragraph 4 states high cost was 'restricting its consumption strictly to the royal court and aristocracy'."
+          "promptText": "In seventeenth-century Europe, chocolate was so expensive that only the __________ and the aristocracy drank it.",
+          "correctAnswers": ["royal court"],
+          "explanation": "Paragraph 4: the high price restricted consumption 'strictly to the royal court and aristocracy'. 'Aristocracy' already follows the gap, so it cannot be the answer."
         },
         {
           "questionNumber": 10,
           "category": "FILL_BLANKS",
-          "promptText": "The hydraulic press invented in 1828 extracted almost half of the natural [fat] from roasted beans.",
+          "promptText": "Van Houten's press, patented in 1828, removed almost half of the natural __________ from the beans.",
           "correctAnswers": ["fat", "cocoa butter"],
           "explanation": "Paragraph 5 states the press 'squeezed out almost half the natural fat—cocoa butter'."
         },
         {
           "questionNumber": 11,
           "category": "FILL_BLANKS",
-          "promptText": "In 1847, British confectioner J.S. Fry & Sons manufactured the first commercially available chocolate [bar].",
-          "correctAnswers": ["bar", "chocolate bar"],
-          "explanation": "Paragraph 5 notes they combined ingredients 'to cast the first commercially mass-produced chocolate bar'."
+          "promptText": "In 1847, a British company produced the first chocolate __________ to be made in large quantities.",
+          "correctAnswers": ["bar"],
+          "explanation": "Paragraph 5: J.S. Fry & Sons cast 'the first commercially mass-produced chocolate bar'. 'Chocolate' is already in the sentence, so the answer is 'bar'."
         },
         {
           "questionNumber": 12,
           "category": "FILL_BLANKS",
-          "promptText": "Rodolphe Lindt invented a mechanical process called [conching] to yield a smoother mouthfeel.",
+          "promptText": "Rodolphe Lindt's __________ machine gave chocolate a smoother texture.",
           "correctAnswers": ["conching"],
-          "explanation": "Paragraph 5 describes Lindt inventing 'the conching machine, which continuously rolled chocolate paste for seventy-two hours'."
+          "explanation": "Paragraph 5: Lindt invented 'the conching machine', producing a 'velvety, melt-in-the-mouth texture'."
         },
         {
           "questionNumber": 13,
           "category": "FILL_BLANKS",
-          "promptText": "Over half of the world's contemporary raw cacao supply is harvested in West [Africa].",
-          "correctAnswers": ["Africa"],
-          "explanation": "West Africa produces over sixty percent of current global cocoa supplies."
+          "promptText": "Lindt's machine rolled the chocolate paste without stopping for __________ hours.",
+          "correctAnswers": ["seventy-two", "seventy two", "72"],
+          "explanation": "Paragraph 5: the conching machine 'continuously rolled chocolate paste for seventy-two hours'. Writing the number as 72 is also correct."
         }
       ]
     },
@@ -133,27 +133,33 @@ VALUES (
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph A.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["v"],
-          "explanation": "Paragraph A focuses on conventional farming's environmental destruction: freshwater depletion, deforestation, soil degradation, and carbon footprints."
+          "explanation": "Paragraph A is about the damage conventional farming does: freshwater use, deforestation, soil degradation and transport emissions. Heading vii is a trap: the paragraph mentions urban population growth but never explains why it is happening."
         },
         {
           "questionNumber": 15,
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph B.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["i"],
           "explanation": "Paragraph B explains how vertical farms utilize vertical architecture in warehouses to yield huge output on tiny spatial footprints."
@@ -163,12 +169,15 @@ VALUES (
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph C.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["vi"],
           "explanation": "Paragraph C describes closed-loop hydroponic and aeroponic systems that save up to 95% of water."
@@ -178,12 +187,15 @@ VALUES (
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph D.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["iv"],
           "explanation": "Paragraph D covers hyper-efficient solid-state LEDs emitting tailored red and blue spectral wavelengths."
@@ -193,27 +205,33 @@ VALUES (
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph E.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["ii"],
-          "explanation": "Paragraph E details eliminating 'food miles', reducing transport emissions, and delivering freshly harvested produce locally."
+          "explanation": "Paragraph E is about producing food near consumers, which cuts 'food miles', spoilage and transport emissions. Heading viii is a trap: ripeness is mentioned only as one benefit of local production, not as the main idea."
         },
         {
           "questionNumber": 19,
           "category": "MATCHING_HEADINGS",
           "promptText": "Choose the correct heading for Paragraph F.",
           "options": [
-            "i. Spatial optimization in indoor environments",
-            "ii. Eliminating food miles through localized harvesting",
-            "iii. High capital barriers and energy concerns",
-            "iv. Spectral advancements in artificial lighting",
-            "v. The ecological toll of traditional farming",
-            "vi. Water conservation through closed-loop systems"
+            "i. Making productive use of limited urban space",
+            "ii. The benefits of growing food close to where it is eaten",
+            "iii. Obstacles that may limit future growth",
+            "iv. Improvements in lighting and climate control",
+            "v. The environmental cost of conventional agriculture",
+            "vi. Growing systems that greatly reduce water use",
+            "vii. Why city populations are growing so quickly",
+            "viii. The nutritional value of freshly harvested crops",
+            "ix. Government support for urban agriculture"
           ],
           "correctAnswers": ["iii"],
           "explanation": "Paragraph F covers economic obstacles, capital expenditures, and electrical grid consumption."
@@ -237,11 +255,11 @@ VALUES (
           "promptText": "How do aeroponic systems deliver nutrients to plant roots?",
           "options": [
             "A. By submerging roots continuously in still mineral pools",
-            "B. By intermittent misting with a nutrient-rich aerosol",
+            "B. Via capillary action through synthetic volcanic sponges",
             "C. Through decomposing organic topsoil fertilizers",
-            "D. Via capillary action through synthetic volcanic sponges"
+            "D. By spraying them at intervals with a nutrient mist"
           ],
-          "correctAnswers": ["B"],
+          "correctAnswers": ["D"],
           "explanation": "Paragraph C states aeroponics operates by 'suspending root structures in mid-air and misting them intermittently with a nutrient aerosol.'"
         },
         {
@@ -249,12 +267,12 @@ VALUES (
           "category": "MCQ_SINGLE",
           "promptText": "Modern horticultural LED fixtures primarily emit which wavelengths of light to stimulate growth?",
           "options": [
-            "A. Infrared and ultraviolet",
+            "A. Red and blue",
             "B. Green and amber",
-            "C. Red and blue",
+            "C. Infrared and ultraviolet",
             "D. Full-spectrum white exclusively"
           ],
-          "correctAnswers": ["C"],
+          "correctAnswers": ["A"],
           "explanation": "Paragraph D states LEDs deliver 'specifically optimized red and blue wavelengths—that accelerate photosynthesis'."
         },
         {
@@ -263,7 +281,7 @@ VALUES (
           "promptText": "The term 'food miles' directly relates to:",
           "options": [
             "A. The fuel efficiency of tractors on rural farms",
-            "B. The distance food travels from harvest site to the consumer",
+            "B. How far food travels to reach consumers",
             "C. The area of land needed to feed one urban resident",
             "D. The maximum delivery radius of electric delivery vans"
           ],
@@ -276,11 +294,11 @@ VALUES (
           "promptText": "Why do vertical farms avoid chemical pesticides and herbicides?",
           "options": [
             "A. Government regulations forbid chemical use in all city centers",
-            "B. Indoor environments are hermetically sealed against exterior pests and weeds",
-            "C. Plant roots are inherently immune to fungal pathogens in water",
-            "D. Artificial grow lights destroy all bacterial organisms"
+            "B. Artificial grow lights destroy all bacterial organisms",
+            "C. Plant roots are naturally immune to disease in water",
+            "D. Pests cannot get into the sealed growing areas"
           ],
-          "correctAnswers": ["B"],
+          "correctAnswers": ["D"],
           "explanation": "Paragraph E states: 'because indoor facilities are hermetically sealed from atmospheric weather extremes and pests, crops can be cultivated continuously year-round without the application of chemical herbicides or insecticides.'"
         },
         {
@@ -288,7 +306,7 @@ VALUES (
           "category": "MCQ_SINGLE",
           "promptText": "What is the primary ecological criticism leveled against current indoor vertical farming?",
           "options": [
-            "A. High electrical demand for lighting and climate controls if powered by fossil fuels",
+            "A. Emissions from the fossil-fuel electricity they use",
             "B. Excessive disposal of single-use plastic hydroponic tubing",
             "C. Inability of human laborers to work in high-humidity indoor zones",
             "D. Contamination of municipal water tables from concentrated mineral runoff"
@@ -303,7 +321,7 @@ VALUES (
           "options": [
             "A. Replace all rural grain and cereal cultivation",
             "B. Collapse entirely due to escalating global energy prices",
-            "C. Serve as a vital complement to sustainable rural agriculture",
+            "C. Supplement rather than replace rural farming",
             "D. Be restricted strictly to research institutions"
           ],
           "correctAnswers": ["C"],
@@ -364,11 +382,11 @@ VALUES (
           "promptText": "The Critical Period Hypothesis originally maintained that:",
           "options": [
             "A. Adult brains produce more myelin than adolescent brains",
-            "B. Fluent language learning was strictly limited to childhood before puberty",
+            "B. Language acquisition requires at least six hours of daily listening practice",
             "C. Second-language vocabulary is permanently stored in the right hemisphere",
-            "D. Language acquisition requires at least six hours of daily auditory immersion"
+            "D. The ability to become fluent in a language ends at around puberty"
           ],
-          "correctAnswers": ["B"],
+          "correctAnswers": ["D"],
           "explanation": "Paragraph 2 explains the hypothesis 'posited that fluent language acquisition was biologically tethered to childhood, closing abruptly at puberty'."
         },
         {
@@ -376,12 +394,12 @@ VALUES (
           "category": "MCQ_SINGLE",
           "promptText": "What function does the corpus callosum serve in the human brain?",
           "options": [
-            "A. It isolates phonological processing from long-term memory",
+            "A. It links the two halves of the brain",
             "B. It generates neural cells inside the hippocampus",
-            "C. It connects and coordinates communication between the left and right hemispheres",
+            "C. It separates sound processing from long-term memory",
             "D. It restricts procedural memory recall during speech production"
           ],
-          "correctAnswers": ["C"],
+          "correctAnswers": ["A"],
           "explanation": "Paragraph 3 defines the corpus callosum as 'the broad band of nerve fibers connecting the left and right hemispheres'."
         },
         {
@@ -404,7 +422,7 @@ VALUES (
           "options": [
             "A. Effortless unconscious procedural mimicry",
             "B. Faster instinctive accent acquisition",
-            "C. Mature executive control and analytical comprehension of grammar",
+            "C. A better analytical grasp of grammar",
             "D. Immunity to mental fatigue during long lessons"
           ],
           "correctAnswers": ["C"],
@@ -413,30 +431,30 @@ VALUES (
         {
           "questionNumber": 37,
           "category": "SUMMARY_COMPLETION",
-          "promptText": "For many decades, scientists adhered to the dogma that cerebral architecture was fixed after [childhood].",
-          "correctAnswers": ["childhood", "puberty"],
-          "explanation": "Paragraph 1 and 2 mention the belief that neural architecture solidified after early childhood."
+          "promptText": "For much of the twentieth century, scientists believed that the structure of the brain became fixed after early __________.",
+          "correctAnswers": ["childhood"],
+          "explanation": "Paragraph 1: 'after a burst of development during early childhood, the brain's neural architecture solidified'. 'Puberty' (Paragraph 2) is when the Critical Period Hypothesis said language learning closed, not when the brain's structure was thought to become fixed."
         },
         {
           "questionNumber": 38,
           "category": "SUMMARY_COMPLETION",
-          "promptText": "However, breakthroughs in neuroimaging proved that the adult brain creates new [synaptic] connections in response to rigorous cognitive effort.",
-          "correctAnswers": ["synaptic", "neural"],
-          "explanation": "Paragraph 1 highlights the brain's ability to 'reorganize its neural pathways and forge new synaptic connections'."
+          "promptText": "Brain imaging has since shown that adults keep forming new __________ connections throughout life.",
+          "correctAnswers": ["synaptic"],
+          "explanation": "Paragraph 1: the brain can 'forge new synaptic connections throughout adult life'. The passage says 'neural pathways', not 'neural connections', so 'neural' is not accepted."
         },
         {
           "questionNumber": 39,
           "category": "SUMMARY_COMPLETION",
-          "promptText": "Mastering complex grammatical frameworks provides continuous exercise for the brain's [executive] control network.",
+          "promptText": "Adult learners can understand complex grammar quickly thanks to their mature __________ control network.",
           "correctAnswers": ["executive"],
-          "explanation": "Paragraph 4 highlights that adults utilize their 'mature executive control network'."
+          "explanation": "Paragraph 4: adults' 'mature executive control network allows them to grasp complex syntactic and semantic concepts'."
         },
         {
           "questionNumber": 40,
           "category": "SUMMARY_COMPLETION",
-          "promptText": "Consequently, bilingualism acts as a powerful buffer that builds cognitive [reserve] against age-related degeneration.",
+          "promptText": "Learning a language as an adult helps to build cognitive __________.",
           "correctAnswers": ["reserve"],
-          "explanation": "Paragraph 5 concludes that second language learning builds 'cognitive reserve and preserving neural elasticity'."
+          "explanation": "Paragraph 5: learning a foreign language in adulthood is a workout 'building cognitive reserve'."
         }
       ]
     }
@@ -450,13 +468,13 @@ $_JSON_$,
     "4": { "category": "TFNG", "correctAnswers": ["FALSE", "F"] },
     "5": { "category": "TFNG", "correctAnswers": ["TRUE", "T"] },
     "6": { "category": "TFNG", "correctAnswers": ["NOT GIVEN", "NG"] },
-    "7": { "category": "TFNG", "correctAnswers": ["TRUE", "T"] },
-    "8": { "category": "FILL_BLANKS", "correctAnswers": ["cornmeal", "maize"] },
-    "9": { "category": "FILL_BLANKS", "correctAnswers": ["royal court", "aristocracy"] },
+    "7": { "category": "TFNG", "correctAnswers": ["NOT GIVEN", "NG"] },
+    "8": { "category": "FILL_BLANKS", "correctAnswers": ["cornmeal"] },
+    "9": { "category": "FILL_BLANKS", "correctAnswers": ["royal court"] },
     "10": { "category": "FILL_BLANKS", "correctAnswers": ["fat", "cocoa butter"] },
-    "11": { "category": "FILL_BLANKS", "correctAnswers": ["bar", "chocolate bar"] },
+    "11": { "category": "FILL_BLANKS", "correctAnswers": ["bar"] },
     "12": { "category": "FILL_BLANKS", "correctAnswers": ["conching"] },
-    "13": { "category": "FILL_BLANKS", "correctAnswers": ["Africa"] },
+    "13": { "category": "FILL_BLANKS", "correctAnswers": ["seventy-two", "seventy two", "72"] },
     "14": { "category": "MATCHING_HEADINGS", "correctAnswers": ["v"] },
     "15": { "category": "MATCHING_HEADINGS", "correctAnswers": ["i"] },
     "16": { "category": "MATCHING_HEADINGS", "correctAnswers": ["vi"] },
@@ -464,10 +482,10 @@ $_JSON_$,
     "18": { "category": "MATCHING_HEADINGS", "correctAnswers": ["ii"] },
     "19": { "category": "MATCHING_HEADINGS", "correctAnswers": ["iii"] },
     "20": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
-    "21": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
-    "22": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
+    "21": { "category": "MCQ_SINGLE", "correctAnswers": ["D"] },
+    "22": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
     "23": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
-    "24": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
+    "24": { "category": "MCQ_SINGLE", "correctAnswers": ["D"] },
     "25": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
     "26": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
     "27": { "category": "TFNG", "correctAnswers": ["FALSE", "F"] },
@@ -476,12 +494,12 @@ $_JSON_$,
     "30": { "category": "TFNG", "correctAnswers": ["NOT GIVEN", "NG"] },
     "31": { "category": "TFNG", "correctAnswers": ["TRUE", "T"] },
     "32": { "category": "TFNG", "correctAnswers": ["FALSE", "F"] },
-    "33": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
-    "34": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
+    "33": { "category": "MCQ_SINGLE", "correctAnswers": ["D"] },
+    "34": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
     "35": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
     "36": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
-    "37": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["childhood", "puberty"] },
-    "38": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["synaptic", "neural"] },
+    "37": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["childhood"] },
+    "38": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["synaptic"] },
     "39": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["executive"] },
     "40": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["reserve"] }
   }
@@ -535,134 +553,14 @@ ON CONFLICT (id) DO UPDATE SET
 
 
 -- -------------------------------------------------------------------------
--- C) Cambridge 18 Test 1 Reading Companion (Answer Key Grader)
+-- C) Cambridge Companion answer keys
 -- -------------------------------------------------------------------------
-INSERT INTO public.tests (
-  id,
-  title,
-  test_category,
-  module_type,
-  is_premium,
-  content_json,
-  answer_key_json
-)
-VALUES (
-  'c3333333-3333-3333-3333-333333333333',
-  'Cambridge 18 - Test 1 Reading',
-  'cambridge_companion',
-  'reading',
-  false,
-  $_JSON_${
-  "sections": [
-    {
-      "sectionNumber": 1,
-      "title": "Passage 1: Urban Transportation and Cycling Schemes",
-      "questions": [
-        { "questionNumber": 1, "category": "TFNG", "promptText": "Question 1", "correctAnswers": ["TRUE", "T"], "explanation": "Confirmed in Paragraph 1." },
-        { "questionNumber": 2, "category": "TFNG", "promptText": "Question 2", "correctAnswers": ["FALSE", "F"], "explanation": "Contradicted in Paragraph 2." },
-        { "questionNumber": 3, "category": "TFNG", "promptText": "Question 3", "correctAnswers": ["NOT GIVEN", "NG"], "explanation": "Not mentioned in the text." },
-        { "questionNumber": 4, "category": "TFNG", "promptText": "Question 4", "correctAnswers": ["TRUE", "T"], "explanation": "Directly supported in Paragraph 3." },
-        { "questionNumber": 5, "category": "TFNG", "promptText": "Question 5", "correctAnswers": ["FALSE", "F"], "explanation": "Opposite claim stated in Paragraph 4." },
-        { "questionNumber": 6, "category": "FILL_BLANKS", "promptText": "Question 6", "correctAnswers": ["helmets"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 7, "category": "FILL_BLANKS", "promptText": "Question 7", "correctAnswers": ["subsidies", "subsidy"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 8, "category": "FILL_BLANKS", "promptText": "Question 8", "correctAnswers": ["docking stations", "stations"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 9, "category": "FILL_BLANKS", "promptText": "Question 9", "correctAnswers": ["maintenance"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 10, "category": "FILL_BLANKS", "promptText": "Question 10", "correctAnswers": ["congestion"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 11, "category": "FILL_BLANKS", "promptText": "Question 11", "correctAnswers": ["membership"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 12, "category": "FILL_BLANKS", "promptText": "Question 12", "correctAnswers": ["vandalism"], "explanation": "Found in Section 1 note completion." },
-        { "questionNumber": 13, "category": "FILL_BLANKS", "promptText": "Question 13", "correctAnswers": ["revenue"], "explanation": "Found in Section 1 note completion." }
-      ]
-    },
-    {
-      "sectionNumber": 2,
-      "title": "Passage 2: The Ecology of Forest Canopies",
-      "questions": [
-        { "questionNumber": 14, "category": "MATCHING_HEADINGS", "promptText": "Question 14", "correctAnswers": ["iv"], "explanation": "Matches heading iv." },
-        { "questionNumber": 15, "category": "MATCHING_HEADINGS", "promptText": "Question 15", "correctAnswers": ["vii"], "explanation": "Matches heading vii." },
-        { "questionNumber": 16, "category": "MATCHING_HEADINGS", "promptText": "Question 16", "correctAnswers": ["ii"], "explanation": "Matches heading ii." },
-        { "questionNumber": 17, "category": "MATCHING_HEADINGS", "promptText": "Question 17", "correctAnswers": ["v"], "explanation": "Matches heading v." },
-        { "questionNumber": 18, "category": "MATCHING_HEADINGS", "promptText": "Question 18", "correctAnswers": ["i"], "explanation": "Matches heading i." },
-        { "questionNumber": 19, "category": "MATCHING_HEADINGS", "promptText": "Question 19", "correctAnswers": ["viii"], "explanation": "Matches heading viii." },
-        { "questionNumber": 20, "category": "MCQ_SINGLE", "promptText": "Question 20", "correctAnswers": ["B"], "explanation": "Option B is correct." },
-        { "questionNumber": 21, "category": "MCQ_SINGLE", "promptText": "Question 21", "correctAnswers": ["D"], "explanation": "Option D is correct." },
-        { "questionNumber": 22, "category": "MCQ_SINGLE", "promptText": "Question 22", "correctAnswers": ["A"], "explanation": "Option A is correct." },
-        { "questionNumber": 23, "category": "MCQ_SINGLE", "promptText": "Question 23", "correctAnswers": ["C"], "explanation": "Option C is correct." },
-        { "questionNumber": 24, "category": "MCQ_SINGLE", "promptText": "Question 24", "correctAnswers": ["A"], "explanation": "Option A is correct." },
-        { "questionNumber": 25, "category": "FILL_BLANKS", "promptText": "Question 25", "correctAnswers": ["epiphytes"], "explanation": "Found in canopy classification." },
-        { "questionNumber": 26, "category": "FILL_BLANKS", "promptText": "Question 26", "correctAnswers": ["bromeliads"], "explanation": "Found in microhabitat summary." }
-      ]
-    },
-    {
-      "sectionNumber": 3,
-      "title": "Passage 3: Artificial Intelligence and Human Creativity",
-      "questions": [
-        { "questionNumber": 27, "category": "YNNG", "promptText": "Question 27", "correctAnswers": ["YES", "Y"], "explanation": "Agrees with writer claims in Paragraph 1." },
-        { "questionNumber": 28, "category": "YNNG", "promptText": "Question 28", "correctAnswers": ["NO", "N"], "explanation": "Contradicts writer claims in Paragraph 2." },
-        { "questionNumber": 29, "category": "YNNG", "promptText": "Question 29", "correctAnswers": ["NOT GIVEN", "NG"], "explanation": "Writer does not take a stance on this point." },
-        { "questionNumber": 30, "category": "YNNG", "promptText": "Question 30", "correctAnswers": ["YES", "Y"], "explanation": "Directly supports claim in Paragraph 3." },
-        { "questionNumber": 31, "category": "MCQ_SINGLE", "promptText": "Question 31", "correctAnswers": ["C"], "explanation": "Option C is correct." },
-        { "questionNumber": 32, "category": "MCQ_SINGLE", "promptText": "Question 32", "correctAnswers": ["B"], "explanation": "Option B is correct." },
-        { "questionNumber": 33, "category": "MCQ_SINGLE", "promptText": "Question 33", "correctAnswers": ["D"], "explanation": "Option D is correct." },
-        { "questionNumber": 34, "category": "MCQ_SINGLE", "promptText": "Question 34", "correctAnswers": ["A"], "explanation": "Option A is correct." },
-        { "questionNumber": 35, "category": "MCQ_SINGLE", "promptText": "Question 35", "correctAnswers": ["C"], "explanation": "Option C is correct." },
-        { "questionNumber": 36, "category": "SUMMARY_COMPLETION", "promptText": "Question 36", "correctAnswers": ["algorithms"], "explanation": "Found in computational synthesis summary." },
-        { "questionNumber": 37, "category": "SUMMARY_COMPLETION", "promptText": "Question 37", "correctAnswers": ["heuristics"], "explanation": "Found in cognitive decision framework." },
-        { "questionNumber": 38, "category": "SUMMARY_COMPLETION", "promptText": "Question 38", "correctAnswers": ["serendipity"], "explanation": "Found in creative emergence section." },
-        { "questionNumber": 39, "category": "SUMMARY_COMPLETION", "promptText": "Question 39", "correctAnswers": ["authenticity"], "explanation": "Found in artistic evaluation criteria." },
-        { "questionNumber": 40, "category": "SUMMARY_COMPLETION", "promptText": "Question 40", "correctAnswers": ["symbiosis"], "explanation": "Concludes human-machine collaboration." }
-      ]
-    }
-  ]
-}
-$_JSON_$,
-  $_JSON_${
-    "1": { "category": "TFNG", "correctAnswers": ["TRUE", "T"] },
-    "2": { "category": "TFNG", "correctAnswers": ["FALSE", "F"] },
-    "3": { "category": "TFNG", "correctAnswers": ["NOT GIVEN", "NG"] },
-    "4": { "category": "TFNG", "correctAnswers": ["TRUE", "T"] },
-    "5": { "category": "TFNG", "correctAnswers": ["FALSE", "F"] },
-    "6": { "category": "FILL_BLANKS", "correctAnswers": ["helmets"] },
-    "7": { "category": "FILL_BLANKS", "correctAnswers": ["subsidies", "subsidy"] },
-    "8": { "category": "FILL_BLANKS", "correctAnswers": ["docking stations", "stations"] },
-    "9": { "category": "FILL_BLANKS", "correctAnswers": ["maintenance"] },
-    "10": { "category": "FILL_BLANKS", "correctAnswers": ["congestion"] },
-    "11": { "category": "FILL_BLANKS", "correctAnswers": ["membership"] },
-    "12": { "category": "FILL_BLANKS", "correctAnswers": ["vandalism"] },
-    "13": { "category": "FILL_BLANKS", "correctAnswers": ["revenue"] },
-    "14": { "category": "MATCHING_HEADINGS", "correctAnswers": ["iv"] },
-    "15": { "category": "MATCHING_HEADINGS", "correctAnswers": ["vii"] },
-    "16": { "category": "MATCHING_HEADINGS", "correctAnswers": ["ii"] },
-    "17": { "category": "MATCHING_HEADINGS", "correctAnswers": ["v"] },
-    "18": { "category": "MATCHING_HEADINGS", "correctAnswers": ["i"] },
-    "19": { "category": "MATCHING_HEADINGS", "correctAnswers": ["viii"] },
-    "20": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
-    "21": { "category": "MCQ_SINGLE", "correctAnswers": ["D"] },
-    "22": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
-    "23": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
-    "24": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
-    "25": { "category": "FILL_BLANKS", "correctAnswers": ["epiphytes"] },
-    "26": { "category": "FILL_BLANKS", "correctAnswers": ["bromeliads"] },
-    "27": { "category": "YNNG", "correctAnswers": ["YES", "Y"] },
-    "28": { "category": "YNNG", "correctAnswers": ["NO", "N"] },
-    "29": { "category": "YNNG", "correctAnswers": ["NOT GIVEN", "NG"] },
-    "30": { "category": "YNNG", "correctAnswers": ["YES", "Y"] },
-    "31": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
-    "32": { "category": "MCQ_SINGLE", "correctAnswers": ["B"] },
-    "33": { "category": "MCQ_SINGLE", "correctAnswers": ["D"] },
-    "34": { "category": "MCQ_SINGLE", "correctAnswers": ["A"] },
-    "35": { "category": "MCQ_SINGLE", "correctAnswers": ["C"] },
-    "36": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["algorithms"] },
-    "37": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["heuristics"] },
-    "38": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["serendipity"] },
-    "39": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["authenticity"] },
-    "40": { "category": "SUMMARY_COMPLETION", "correctAnswers": ["symbiosis"] }
-  }
-$_JSON_$
-)
-ON CONFLICT (id) DO UPDATE SET
-  title = EXCLUDED.title,
-  content_json = EXCLUDED.content_json,
-  answer_key_json = EXCLUDED.answer_key_json;
+-- The "Cambridge 18 - Test 1 Reading" key that used to be seeded here was
+-- placeholder data, not the real key, and has been removed. The app ignores
+-- any Cambridge key whose content_json lacks "answerKeyVerified": true, so the
+-- old row (id c3333333-3333-3333-3333-333333333333) is no longer used for
+-- grading or analytics. Add real keys from the admin panel only after checking
+-- every answer against the printed book.
 
 
 -- -------------------------------------------------------------------------

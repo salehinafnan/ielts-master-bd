@@ -24,16 +24,14 @@ async function runSeed() {
     jsonBlocks.push(match[1].trim());
   }
 
-  if (jsonBlocks.length !== 5) {
-    console.error(`Expected 5 JSON blocks in seed_mock_tests.sql, found ${jsonBlocks.length}`);
+  if (jsonBlocks.length !== 3) {
+    console.error(`Expected 3 JSON blocks in seed_mock_tests.sql, found ${jsonBlocks.length}`);
     process.exit(1);
   }
 
   const readingContent = JSON.parse(jsonBlocks[0]);
   const readingAnswerKey = JSON.parse(jsonBlocks[1]);
   const writingContent = JSON.parse(jsonBlocks[2]);
-  const cambridgeContent = JSON.parse(jsonBlocks[3]);
-  const cambridgeAnswerKey = JSON.parse(jsonBlocks[4]);
 
   const tests = [
     {
@@ -53,16 +51,9 @@ async function runSeed() {
       is_premium: false,
       content_json: writingContent,
       answer_key_json: null
-    },
-    {
-      id: 'c3333333-3333-3333-3333-333333333333',
-      title: 'Cambridge 18 - Test 1 Reading',
-      test_category: 'cambridge_companion',
-      module_type: 'reading',
-      is_premium: false,
-      content_json: cambridgeContent,
-      answer_key_json: cambridgeAnswerKey
     }
+    // Cambridge Companion keys are not seeded: add them from the admin panel
+    // after checking every answer against the printed book.
   ];
 
   console.log('Seeding tests into public.tests...');

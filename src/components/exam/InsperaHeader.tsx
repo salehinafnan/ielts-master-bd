@@ -27,6 +27,8 @@ interface InsperaHeaderProps {
   testTitle: string;
   totalQuestions?: number;
   onSubmit?: () => void;
+  /** Called when the clock reaches zero. Defaults to onSubmit. */
+  onTimeExpired?: () => void;
   onNavigate?: (questionNumber: number) => void;
   submitLabel?: string;
   showReviewButton?: boolean;
@@ -139,6 +141,7 @@ export const InsperaHeader = React.memo(function InsperaHeader({
   testTitle,
   totalQuestions = 40,
   onSubmit,
+  onTimeExpired,
   onNavigate,
   submitLabel = 'Submit',
   showReviewButton = true,
@@ -209,8 +212,8 @@ export const InsperaHeader = React.memo(function InsperaHeader({
           </div>
         </div>
 
-        {/* Center: Official Isolated Countdown Clock */}
-        <ExamClock theme={theme} onExpire={onSubmit} />
+        {/* Center: isolated countdown clock */}
+        <ExamClock theme={theme} onExpire={onTimeExpired ?? onSubmit} />
 
         {/* Right: Settings, Help, Hide, optional Review, Submit */}
         <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0">

@@ -348,9 +348,9 @@ export default function TargetBandPlanner({
                   <div className="font-semibold text-foreground">Overall Band</div>
                   <div className="text-[11px] text-muted-foreground">
                     {assessedModuleCount === 0
-                      ? 'Official average of all 4 modules'
+                      ? 'Average of all 4 modules'
                       : isOfficialFourSkill
-                        ? 'Official 4-skill British Council rounding'
+                        ? '4-skill average, IELTS rounding rule'
                         : `Provisional average (${assessedModuleCount}/4 modules)`}
                   </div>
                 </td>

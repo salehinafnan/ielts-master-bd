@@ -10,6 +10,7 @@ import {
 } from '@/lib/ielts-scoring';
 import { QuestionCategory, QuestionItem, ReadingListeningTestContent } from '@/lib/types';
 import { isSubscriptionActive } from '@/lib/utils';
+import { isAnswerKeyTrusted } from '@/lib/test-content';
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
     interface GradeTestRow {
       id: string;
       title: string;
+      test_category: string;
       module_type: string;
       is_premium: boolean;
       content_json: unknown;
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest) {
     if (typeof body.testId === 'string' && body.testId.trim()) {
       const { data, error } = await adminDb
         .from('tests')
-        .select('id, title, module_type, is_premium, content_json, answer_key_json')
+        .select('id, title, test_category, module_type, is_premium, content_json, answer_key_json')
         .eq('id', body.testId.trim())
         .maybeSingle();
 
@@ -106,7 +108,7 @@ export async function POST(req: NextRequest) {
 
       const { data: candidates, error } = await adminDb
         .from('tests')
-        .select('id, title, module_type, is_premium, content_json, answer_key_json')
+        .select('id, title, test_category, module_type, is_premium, content_json, answer_key_json')
         .eq('test_category', 'cambridge_companion')
         .eq('module_type', rawModule)
         .ilike('title', `%Cambridge%${book}%`);
@@ -115,14 +117,19 @@ export async function POST(req: NextRequest) {
         throw new Error(error.message);
       }
 
+      const bookRegex = new RegExp(`cambridge\\D*${book}(?!\\d)`, 'i');
       const testNumRegex = new RegExp(`test\\s*0?${testNum}(?!\\d)`, 'i');
-      const matched = (candidates ?? []).find((row) => testNumRegex.test(row.title));
+      const titleMatches = (candidates ?? []).filter(
+        (row) => bookRegex.test(row.title) && testNumRegex.test(row.title)
+      );
+      // Prefer a key an admin has verified against the printed book.
+      const matched = titleMatches.find((row) => isAnswerKeyTrusted(row)) ?? titleMatches[0];
 
       if (!matched) {
         const displayModule = rawModule === 'listening' ? 'Listening' : 'Reading';
         return NextResponse.json(
           {
-            error: `The official answer key for Cambridge ${book} Test ${testNum} (${displayModule}) has not been uploaded to the database yet. Try Cambridge 18 Test 1 (Reading) or ask an administrator to upload this key.`,
+            error: `The answer key for Cambridge ${book} Test ${testNum} (${displayModule}) isn't available yet. Keys are added only after they have been checked against the printed book.`,
           },
           { status: 404 }
         );
@@ -132,6 +139,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Missing required fields: testId or Cambridge paper identifier.' },
         { status: 400 }
+      );
+    }
+
+    if (!isAnswerKeyTrusted(test)) {
+      return NextResponse.json(
+        {
+          error:
+            "This answer key is being checked against the printed book and can't be used for grading yet.",
+        },
+        { status: 409 }
       );
     }
 
@@ -233,7 +250,7 @@ export async function POST(req: NextRequest) {
     let rawScore = 0;
     for (const q of questions) {
       const uAns = userAnswers[q.questionNumber];
-      if (uAns && checkObjectiveAnswer(uAns, q.correctAnswers)) {
+      if (uAns && checkObjectiveAnswer(uAns, q.correctAnswers, q.category)) {
         rawScore += 1;
       }
     }

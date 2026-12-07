@@ -1506,7 +1506,7 @@ function SpeakingExamContent() {
                         className="gap-1.5"
                         onClick={() => router.push(`/exam/${testId}/results/${attemptId}`)}
                       >
-                        <span>View Official Report</span>
+                        <span>View Full Report</span>
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                     )}

@@ -63,7 +63,7 @@ export default function BanglaBlindspotDashboard({
             <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
               {isOfficialFourSkill
-                ? 'Official 4-Skill Band'
+                ? 'Estimated 4-Skill Band'
                 : assessedModuleCount > 0
                   ? `Provisional (${assessedModuleCount}/4 Skills)`
                   : 'Baseline Unassessed'}

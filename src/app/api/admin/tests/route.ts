@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
       audio_url?: unknown;
       content_json?: unknown;
       answer_key_json?: unknown;
+      answer_key_verified?: unknown;
     };
 
     const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -54,6 +55,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Cambridge keys are used for grading only after an admin confirms they were
+    // checked against the printed book (see isAnswerKeyTrusted).
+    const contentJson =
+      testCategory === 'cambridge_companion' && !Array.isArray(body.content_json)
+        ? {
+            ...(body.content_json as Record<string, unknown>),
+            answerKeyVerified: body.answer_key_verified === true,
+          }
+        : body.content_json;
+
     const adminDb = createAdminClient();
     const { data, error } = await adminDb
       .from('tests')
@@ -63,7 +74,7 @@ export async function POST(req: NextRequest) {
         module_type: moduleType,
         is_premium: Boolean(body.is_premium),
         audio_url: typeof body.audio_url === 'string' && body.audio_url.trim() ? body.audio_url.trim() : null,
-        content_json: body.content_json,
+        content_json: contentJson,
         answer_key_json: body.answer_key_json || null,
       })
       .select('id')

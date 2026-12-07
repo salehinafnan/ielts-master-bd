@@ -13,6 +13,7 @@ import type {
 import { Card, CardContent } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { ExamResultsClient, type AttemptRecord } from '@/components/exam/ExamResultsClient';
+import { isAnswerKeyTrusted } from '@/lib/test-content';
 
 interface AnswerKeyEntry {
   category?: QuestionCategory;
@@ -124,17 +125,19 @@ async function ExamResultsServer({
   const attempt = attemptData as AttemptRecord;
   let testTitle: string | null = null;
   let questions: QuestionItem[] = [];
+  let answerKeyWithdrawn = false;
 
   try {
     const adminDb = createAdminClient();
     const { data: testData } = await adminDb
       .from('tests')
-      .select('id, title, content_json, answer_key_json')
+      .select('id, title, test_category, content_json, answer_key_json')
       .eq('id', attempt.test_id || testId)
       .maybeSingle();
 
     if (testData) {
       testTitle = testData.title ? String(testData.title) : null;
+      answerKeyWithdrawn = !isAnswerKeyTrusted(testData);
       questions = extractQuestionsForResults(
         testData.content_json,
         (testData.answer_key_json as Record<string, AnswerKeyEntry | string> | null) ?? null
@@ -149,6 +152,7 @@ async function ExamResultsServer({
       attempt={attempt}
       testTitle={testTitle}
       questions={questions}
+      answerKeyWithdrawn={answerKeyWithdrawn}
     />
   );
 }

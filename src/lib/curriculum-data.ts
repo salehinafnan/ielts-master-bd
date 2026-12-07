@@ -95,7 +95,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     moduleTitle: 'Module 1: CD-IELTS Orientation',
     title: 'The Mechanical Shift — Paper vs. Computer-Delivered IELTS',
     subtitle:
-      'Eliminate interface anxiety, eradicate transfer-time errors, and use keyboard/mouse mechanics for an immediate Band 0.5–1.0 efficiency gain.',
+      'Eliminate interface anxiety, avoid answer-transfer errors, and use keyboard and mouse shortcuts so no time is lost to the interface.',
     xpReward: 50,
     estimatedMinutes: 12,
     snapshot: {
@@ -105,7 +105,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       coreObjective:
         'Master the locked CD-IELTS interface, 2-minute Listening check window, split-screen Reading, and live word counters.',
       mechanicsSummary:
-        'The official British Council & IDP computer test interface behaves differently from a regular web page. Knowing how split-screen scrolling, Tab navigation, and Ctrl+C / Ctrl+V work saves up to 8 minutes per module.',
+        'The official British Council & IDP computer test interface behaves differently from a regular web page. Knowing how split-screen scrolling, Tab navigation, and Ctrl+C / Ctrl+V work saves valuable minutes in every module.',
       comparisonTable: {
         headers: [
           'Feature',
@@ -150,7 +150,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         {
           title: '1. Calibrate Equipment Instantly (0:00–1:00)',
           detail:
-            'Adjust your chair so wrists stay parallel to the desk. Set on-screen volume to 70–80% — never 100%, which causes digital clipping on sharp P and B sounds.',
+            'Adjust your chair so wrists stay parallel to the desk. Set the volume during the sound check before the recording starts, and tell the invigilator immediately if you cannot hear clearly.',
         },
         {
           title: '2. Master the Two-Handed Stance',
@@ -225,7 +225,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       rootProblem:
         'Most Bangladeshi students type fast on smartphone phonetic keyboards (Ridmik/Avro) but type at only 15–20 WPM on physical PC keyboards using a 2-finger hunt-and-peck style.',
       consequence:
-        'Writing Task 2 requires 280–300 words for a Band 8+ response. At 18 WPM, you spend 17 full minutes purely pressing keys, leaving no time for planning or proofreading.',
+        'Writing Task 2 needs at least 250 words, and a well-developed answer is often around 270–300. At 18 WPM, typing 300 words takes about 17 minutes of pure key-pressing, leaving little time for planning or proofreading.',
       fixSummary:
         'Build a minimum benchmark of 35 WPM at 95% accuracy on a physical desktop keyboard before exam day.',
       comparisons: [
@@ -338,7 +338,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           problem:
             'English words like "months" and "facts" end in tight consonant clusters absent in Bangla phonology, causing students to miss the plural "s".',
           takeaway:
-            'Always cross-check grammar: if there is no article ("a/an") before a countable noun blank, the answer is almost certainly plural.',
+            'Always cross-check grammar: if there is no "a/an" before a blank that needs a countable noun, check whether the answer should be plural and listen for the final "s".',
         },
         {
           title: 'Distractor Trap: The Mind-Changer Pattern',
@@ -379,7 +379,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     banglaPitfall: {
       alertTitle: 'The "Double Consonant" Spelling Deficit',
       rootProblem:
-        'Bengali spelling is phonetically regular (যুক্তবর্ণ rules map directly to sound), whereas English academic vocabulary relies on irregular Latin/French double consonants.',
+        'English academic vocabulary is full of double consonants and silent letters inherited from Latin and French (accommodation, government) that are not clearly heard in speech, so spelling them from the audio alone is unreliable.',
       consequence:
         'Writing "Acommodation" or "Goverment" in a Listening blank results in 0 marks — there is zero partial credit for spelling.',
       fixSummary:
@@ -447,7 +447,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     snapshot: {
       moduleName: 'Academic Reading (Passages 1, 2, and 3)',
       targetAudienceOrImpact:
-        'Appears in over 90% of official IELTS Reading tests; primary source of Band 6.0 plateaus.',
+        'One of the most common IELTS Reading question types, and one many students find the hardest.',
       coreObjective:
         'Distinguish explicit contradiction (FALSE) from absent information (NOT GIVEN) without using outside knowledge.',
       mechanicsSummary:
@@ -461,7 +461,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         {
           title: '2. Exploit Strict Sequential Order',
           detail:
-            'T/F/NG answers appear in exact passage order. If you found Q1 in Paragraph 1 and Q3 in Paragraph 3, Q2 is guaranteed to be in between.',
+            'T/F/NG questions follow the order of the passage. If you found Q1 in Paragraph 1 and Q3 in Paragraph 3, look for Q2 between them. If nothing there matches, it may well be NOT GIVEN.',
         },
         {
           title: '3. Apply the Contradiction Acid Test',
@@ -602,7 +602,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       coreObjective:
         'Structure a 175-word report in 4 clean paragraphs with a number-free macro Overview and accurate trend grammar.',
       mechanicsSummary:
-        'In CD-IELTS Task 1, the chart stays visible on the left pane while you type on the right. Write your Overview immediately after the 1-sentence Introduction so you are guaranteed Band 7+ Task Achievement even if time gets tight.',
+        'In CD-IELTS Task 1, the chart stays visible on the left pane while you type on the right. Write your Overview immediately after the 1-sentence Introduction so your report has one even if time gets tight: without a clear overview, Task Achievement cannot go above Band 5.',
       ergonomicsSteps: [
         {
           title: 'Paragraph 1: Introduction (~30 words)',
@@ -626,12 +626,12 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         'Task 1 is an analytical summary test, not a descriptive list. Watch out for these two score-lowering habits:',
       traps: [
         {
-          title: 'The Missing Overview Penalty (Hard Cap at Band 5.0)',
+          title: 'The Missing Overview Penalty (Task Achievement Capped at Band 5)',
           badge: 'Task Achievement',
           problem:
-            'Candidates jump straight from the introduction into listing numbers from 1980 to 2020 without writing a macro Overview paragraph.',
+            'Candidates jump straight from the introduction into listing numbers from 1980 to 2020 without giving an overview of the main trends.',
           takeaway:
-            'Without a clear Overview paragraph, Task Achievement cannot exceed Band 5.0 regardless of grammar quality.',
+            'Without a clear overview, Task Achievement cannot go above Band 5, however good the grammar is. The overview can be its own paragraph or come straight after the introduction.',
         },
         {
           title: 'The Mechanical "Data Dump"',
@@ -674,7 +674,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       rootProblem:
         'Bengali uses broad suffixes like "-এ", "-র", or "দিয়ে" for margins and points, causing direct translation errors in English data reporting.',
       consequence:
-        'Repeated preposition errors ("increased with 20%", "peaked on 500") lower Grammatical Range and Accuracy to Band 5.5–6.0.',
+        'Repeated preposition errors ("increased with 20%", "peaked on 500") are counted as grammar errors and, if frequent, keep Grammatical Range and Accuracy at around Band 5 or 6.',
       fixSummary:
         'Audit every number in your Task 1 draft to verify the preposition immediately before it.',
       comparisons: [
@@ -690,8 +690,8 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         },
         {
           wrongOrTrap: 'According to the graph, we can see that...',
-          whyOrContext: 'Conversational filler; graphs are not human authors',
-          band9Fix: 'The graph illustrates that... / It is evident that...',
+          whyOrContext: '"We can see that" is conversational filler. "According to the graph" on its own is fine.',
+          band9Fix: 'According to the graph, ... / The graph shows that...',
         },
       ],
     },
@@ -908,7 +908,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       coreObjective:
         'Deliver natural 3–4 sentence responses using AREA while pronouncing F, V, and Z sounds cleanly.',
       mechanicsSummary:
-        'At British Council & IDP centres in Dhaka and Chittagong, Speaking is frequently conducted via High-Definition Video Call Speaking (VCS) with a boom headset. Speak at a natural conversational volume and look toward the monitor camera.',
+        'Some test centres run the Speaking test by video call, with the examiner in another location and you wearing a headset. If yours does, speak at a natural conversational volume and look toward the camera.',
       ergonomicsSteps: [
         {
           title: '[A] Answer — Direct & Natural Opening',
@@ -980,7 +980,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
       rootProblem:
         'Bengali is syllable-timed (every syllable gets equal duration), whereas English is stress-timed (content words are stretched while small words like "to", "of", "for" soften to a quick "uh" sound).',
       consequence:
-        'Replacing F with "P" ("Pripar" for "Prefer") and V with "BH" ("Bhery" for "Very") combined with flat syllable timing caps Pronunciation at Band 5.5–6.0.',
+        'Replacing F with "P" ("Pripar" for "Prefer") and V with "BH" ("Bhery" for "Very") combined with flat syllable timing can hold Pronunciation at around Band 5 or 6.',
       fixSummary:
         'Anchor your top teeth on your bottom lip for every F and V word, and stress key content words.',
       comparisons: [

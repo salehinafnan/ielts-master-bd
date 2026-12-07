@@ -116,7 +116,7 @@ export const PLAN_CATALOG: Record<SubscriptionPlanId, PricingPlanConfig> = {
       'Inspera 1:1 Reading & Listening mocks',
       'All Cambridge 15–19 Answer Graders',
       '3 Daily AI Writing & Speaking evaluations',
-      'Instant TRF scorecards & weakness drills',
+      'Instant score reports & weakness drills',
       'Target Band & Score Climb Planner',
     ],
   },

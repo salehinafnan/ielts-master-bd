@@ -1,4 +1,5 @@
 import {
+  combineWritingTaskBands,
   getMinimumRawForObjectiveBand,
   roundIeltsBand,
 } from '@/lib/ielts-scoring';
@@ -31,6 +32,10 @@ export interface RawAttemptRecord {
   completed_at: string;
   test_title?: string;
   weakness_breakdown_json?: unknown;
+  /** Writing attempts are one task each: 1 or 2. */
+  writing_task?: number | null;
+  /** Graded against an answer key that has since been withdrawn. */
+  excluded_from_analytics?: boolean;
 }
 
 export interface ModulePerformance {
@@ -176,7 +181,8 @@ function parseTimestamp(iso: string): number {
 }
 
 /**
- * Single source of truth computing module averages (last 3 attempts per module),
+ * Single source of truth computing module averages (last 3 attempts per module;
+ * Writing combines the last 3 Task 1 and last 3 Task 2 attempts, Task 2 weighted double),
  * official/provisional overall band, next +0.5 milestone math, raw-score targets,
  * and CEFR equivalence from test_attempts.
  */
@@ -204,10 +210,13 @@ export function computeStudentMetrics(
     writing: { allBands: [], latestRawScore: null },
     speaking: { allBands: [], latestRawScore: null },
   };
+  // Writing is graded one task at a time; Task 2 counts double in the band.
+  const writingTaskBands: { task1: number[]; task2: number[] } = { task1: [], task2: [] };
 
   let totalValidAttempts = 0;
 
   for (const att of sorted) {
+    if (att.excluded_from_analytics) continue;
     const mod = normalizeModuleName(att.module_type);
     const band = parseValidBandScore(att.band_score);
     if (!mod || band === null) continue;
@@ -217,15 +226,30 @@ export function computeStudentMetrics(
     if (perModule[mod].allBands.length === 1) {
       perModule[mod].latestRawScore = parseValidRawScore(att.raw_score);
     }
+    if (mod === 'writing') {
+      // Attempts saved before task numbers were read default to Task 2.
+      (Number(att.writing_task) === 1 ? writingTaskBands.task1 : writingTaskBands.task2).push(band);
+    }
   }
+
+  const meanOfRecent = (bands: number[]): number | null => {
+    const recent = bands.slice(0, 3);
+    return recent.length > 0 ? recent.reduce((sum, v) => sum + v, 0) / recent.length : null;
+  };
 
   const modules: ModulePerformance[] = IELTS_MODULES.map((mod) => {
     const bucket = perModule[mod];
     const recentWindow = bucket.allBands.slice(0, 3);
+    const recentMean = meanOfRecent(bucket.allBands);
     const averageBand =
-      recentWindow.length > 0
-        ? roundIeltsBand(recentWindow.reduce((sum, v) => sum + v, 0) / recentWindow.length)
-        : null;
+      mod === 'writing'
+        ? combineWritingTaskBands(
+            meanOfRecent(writingTaskBands.task1),
+            meanOfRecent(writingTaskBands.task2)
+          )
+        : recentMean !== null
+          ? roundIeltsBand(recentMean)
+          : null;
     const latestBand = bucket.allBands.length > 0 ? bucket.allBands[0] : null;
     const gapToTarget =
       averageBand !== null ? Math.max(0, roundTenth(targetBand - averageBand)) : null;
@@ -349,6 +373,7 @@ export function computeWeaknessSummary(attempts: RawAttemptRecord[]): {
   const objectiveAttempts = [...attempts]
     .sort((a, b) => parseTimestamp(b.completed_at) - parseTimestamp(a.completed_at))
     .filter((att) => {
+      if (att.excluded_from_analytics) return false;
       const mod = normalizeModuleName(att.module_type);
       return (
         (mod === 'reading' || mod === 'listening') &&

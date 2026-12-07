@@ -86,7 +86,7 @@ export function MobileExamWarning({
                 }`}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Official CD-IELTS Hardware Notice
+                CD-IELTS Hardware Notice
               </div>
               <div
                 className={`flex items-center gap-1.5 ${
@@ -101,7 +101,7 @@ export function MobileExamWarning({
 
             <div className="space-y-2">
               <h2 className="text-lg sm:text-xl font-bold tracking-tight">
-                Use a PC for the Official CD-IELTS Experience
+                Use a PC for a Realistic CD-IELTS Experience
               </h2>
               <p
                 className={`text-xs sm:text-sm leading-relaxed ${

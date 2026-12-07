@@ -185,6 +185,7 @@ export function AdminClient({
   const [testCategory, setTestCategory] = useState<'full_mock' | 'cambridge_companion'>('full_mock');
   const [moduleType, setModuleType] = useState<'reading' | 'listening' | 'writing' | 'speaking'>('reading');
   const [isPremium, setIsPremium] = useState(true);
+  const [answerKeyVerified, setAnswerKeyVerified] = useState(false);
   const [audioUrl, setAudioUrl] = useState('');
   const [contentJson, setContentJson] = useState('');
   const [answerKeyJson, setAnswerKeyJson] = useState('');
@@ -336,6 +337,7 @@ export function AdminClient({
           audio_url: audioUrl.trim() || null,
           content_json: parsedContent,
           answer_key_json: parsedAnswerKey,
+          answer_key_verified: testCategory === 'cambridge_companion' && answerKeyVerified,
         }),
       });
 
@@ -350,6 +352,7 @@ export function AdminClient({
       setContentJson('');
       setAnswerKeyJson('');
       setAudioUrl('');
+      setAnswerKeyVerified(false);
       setJsonValidationResult(null);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to upload test.';
@@ -734,6 +737,20 @@ export function AdminClient({
                       />
                       <span>Require Pro Subscription</span>
                     </label>
+                    {testCategory === 'cambridge_companion' && (
+                      <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={answerKeyVerified}
+                          onChange={(e) => setAnswerKeyVerified(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 rounded border-input accent-foreground"
+                        />
+                        <span>
+                          I checked every answer against the printed book. Unchecked keys are
+                          stored but never used for grading.
+                        </span>
+                      </label>
+                    )}
                   </div>
                 </div>
 

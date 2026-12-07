@@ -5,6 +5,15 @@ import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 import { Eye } from 'lucide-react';
 
+/** Shown only when the student turns on evidence links, so answers never leak. */
+function EvidenceTag({ label }: { label: string }) {
+  return (
+    <span className="mr-1 font-mono text-[10px] font-semibold uppercase tracking-wider">
+      [{label}]
+    </span>
+  );
+}
+
 export default function R5TfngSplitScreenLab() {
   const [revealEvidence, setRevealEvidence] = useState(false);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -22,7 +31,7 @@ export default function R5TfngSplitScreenLab() {
       num: 2,
       stem: 'The Boeing 747 was cheaper to manufacture than earlier commercial aircraft.',
       correct: 'NOT GIVEN',
-      evidenceQuote: 'economics of scale reduced airfares sufficiently',
+      evidenceQuote: 'economies of scale reduced airfares sufficiently',
       reason:
         'The text mentions lower ticket airfares, NOT factory manufacturing costs.',
     },
@@ -67,7 +76,8 @@ export default function R5TfngSplitScreenLab() {
                   : ''
               }
             >
-              [Q1 Proof: permitted non-stop travel across continental distances]
+              {revealEvidence && <EvidenceTag label="Q1 evidence" />}
+              permitted non-stop travel across continental distances
             </span>
             . Early market penetration was severely constrained by exorbitant operating costs, meaning that{' '}
             <span
@@ -77,7 +87,8 @@ export default function R5TfngSplitScreenLab() {
                   : ''
               }
             >
-              [Q3 Proof: foreign excursions remained the exclusive luxury of high-net-worth individuals]
+              {revealEvidence && <EvidenceTag label="Q3 evidence" />}
+              foreign excursions remained the exclusive luxury of high-net-worth individuals
             </span>
             . It was not until the introduction of wide-body jet airliners, such as the Boeing 747 in 1970, that{' '}
             <span
@@ -87,7 +98,8 @@ export default function R5TfngSplitScreenLab() {
                   : ''
               }
             >
-              [Q2 Trap: the economics of scale reduced airfares sufficiently to allow middle-income families to travel internationally]
+              {revealEvidence && <EvidenceTag label="Q2 trap" />}
+              economies of scale reduced airfares sufficiently to allow middle-income families to travel internationally
             </span>
             .
           </p>
@@ -134,7 +146,7 @@ export default function R5TfngSplitScreenLab() {
                         : 'bg-amber-500/10 border-amber-500/20 text-amber-800 dark:text-amber-300'
                     )}
                   >
-                    <strong>Official Verdict ({q.correct}):</strong> {q.reason}
+                    <strong>Answer ({q.correct}):</strong> {q.reason}
                   </div>
                 )}
               </div>

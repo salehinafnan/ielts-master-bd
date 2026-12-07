@@ -7,6 +7,18 @@ import { StickyNoteItem } from '@/lib/types';
 export type ExamContrast = 'white' | 'black' | 'yellow';
 export type ExamTextSize = 'standard' | 'large' | 'xlarge';
 
+/**
+ * - 'fresh': a new attempt started (timer reset, answers cleared).
+ * - 'resumed': the same attempt is still running.
+ * - 'expired': time ran out while the student was away (power cut, closed tab).
+ *   Saved answers are kept and the timer stays expired, so the page's
+ *   time-up handler submits them instead of throwing them away.
+ */
+export type ExamInitResult = 'fresh' | 'resumed' | 'expired';
+
+/** How long after time-up saved answers are still submitted rather than discarded. */
+const EXPIRED_SUBMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export interface ExamState {
   activeTestId: string | null;
   answers: Record<number, string>;
@@ -14,6 +26,8 @@ export interface ExamState {
   highlights: Record<string, string[]>;
   notes: Record<string, StickyNoteItem[]>;
   examEndsAt: number | null;
+  /** Answer text already sent for grading, per question/task number (Writing). */
+  gradedAnswers: Record<number, string>;
   examContrast: ExamContrast;
   examTextSize: ExamTextSize;
   setAnswer: (questionNumber: number, answer: string) => void;
@@ -24,19 +38,21 @@ export interface ExamState {
   removeNote: (paragraphId: string, noteId: string) => void;
   setExamContrast: (contrast: ExamContrast) => void;
   setExamTextSize: (size: ExamTextSize) => void;
+  markAnswerGraded: (questionNumber: number, answer: string) => void;
   resetExam: () => void;
-  initExam: (testId: string, totalSeconds: number) => void;
+  initExam: (testId: string, totalSeconds: number) => ExamInitResult;
 }
 
 export const useExamStore = create<ExamState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       activeTestId: null,
       answers: {},
       flaggedQuestions: [],
       highlights: {},
       notes: {},
       examEndsAt: null,
+      gradedAnswers: {},
       examContrast: 'white',
       examTextSize: 'standard',
       setAnswer: (questionNumber, answer) =>
@@ -95,6 +111,10 @@ export const useExamStore = create<ExamState>()(
         }),
       setExamContrast: (contrast) => set({ examContrast: contrast }),
       setExamTextSize: (size) => set({ examTextSize: size }),
+      markAnswerGraded: (questionNumber, answer) =>
+        set((state) => ({
+          gradedAnswers: { ...state.gradedAnswers, [questionNumber]: answer },
+        })),
       resetExam: () =>
         set({
           activeTestId: null,
@@ -103,21 +123,40 @@ export const useExamStore = create<ExamState>()(
           highlights: {},
           notes: {},
           examEndsAt: null,
+          gradedAnswers: {},
         }),
-      initExam: (testId, totalSeconds) =>
-        set((state) => {
-          if (state.activeTestId === testId && state.examEndsAt !== null && state.examEndsAt > Date.now()) {
-            return state;
+      initExam: (testId, totalSeconds) => {
+        const state = get();
+        const now = Date.now();
+
+        if (state.activeTestId === testId && state.examEndsAt !== null) {
+          if (state.examEndsAt > now) {
+            return 'resumed';
           }
-          return {
-            activeTestId: testId,
-            examEndsAt: Date.now() + totalSeconds * 1000,
-            answers: {},
-            flaggedQuestions: [],
-            highlights: {},
-            notes: {},
-          };
-        }),
+
+          const gradedAnswers = state.gradedAnswers ?? {};
+          const hasUnsubmittedAnswers = Object.entries(state.answers).some(
+            ([key, value]) =>
+              typeof value === 'string' &&
+              value.trim() !== '' &&
+              gradedAnswers[Number(key)] !== value
+          );
+          if (hasUnsubmittedAnswers && now - state.examEndsAt < EXPIRED_SUBMIT_WINDOW_MS) {
+            return 'expired';
+          }
+        }
+
+        set({
+          activeTestId: testId,
+          examEndsAt: now + totalSeconds * 1000,
+          answers: {},
+          flaggedQuestions: [],
+          highlights: {},
+          notes: {},
+          gradedAnswers: {},
+        });
+        return 'fresh';
+      },
     }),
     {
       name: 'ielts-active-exam',
@@ -129,6 +168,7 @@ export const useExamStore = create<ExamState>()(
         highlights: state.highlights,
         notes: state.notes,
         examEndsAt: state.examEndsAt,
+        gradedAnswers: state.gradedAnswers,
         examContrast: state.examContrast,
         examTextSize: state.examTextSize,
       }),

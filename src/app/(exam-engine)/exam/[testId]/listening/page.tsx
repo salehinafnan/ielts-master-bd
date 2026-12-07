@@ -225,7 +225,12 @@ function ListeningExamContent() {
           setAudioUrl(data.audio_url || null);
           const parsedContent = data.content_json as ReadingListeningTestContent;
           setContent(parsedContent);
-          initExam(`${testId}:listening`, 1800);
+          if (initExam(`${testId}:listening`, 1800) === 'expired') {
+            appToast.info(
+              'Time ran out while you were away',
+              'Your saved answers are being submitted now.'
+            );
+          }
         }
       } catch (err: unknown) {
         if (isMounted) {

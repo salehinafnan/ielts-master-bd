@@ -61,6 +61,8 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 GEMINI_API_KEY=your-gemini-api-key
+# Optional: AI grading model (defaults to gemini-3.8-flash)
+# GEMINI_GRADING_MODEL=gemini-3.8-flash
 ```
 
 ### 3. Database Setup
@@ -84,8 +86,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser.
 - `src/app/(dashboard)/` — Student dashboard, test catalogs, Cambridge grader, pricing, admin moderation.
 - `src/components/exam/` — Inspera top header, bottom question palette, right-click highlighting system.
 - `src/store/useExamStore.ts` — Persistent Zustand store managing test session states.
-- `src/lib/ielts-scoring.ts` — Official IELTS band conversion algorithms.
-- `PROJECT_HANDOVER.md` — Detailed technical specifications, test status, and refinement roadmap.
+- `src/lib/ielts-scoring.ts` — IELTS band conversion and answer marking.
 
 ---
 

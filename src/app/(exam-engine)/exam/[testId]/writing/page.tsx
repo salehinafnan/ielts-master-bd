@@ -79,6 +79,19 @@ interface RawWritingTask {
   minWords?: number;
 }
 
+interface WritingTaskResult {
+  evaluation: AIWritingEvaluation;
+  attemptId: string | null;
+  wordCount: number;
+}
+
+type GradeOutcome = 'graded' | 'limit';
+
+/** The built-in bar chart only belongs to the internet-access prompt. */
+function isInternetAccessPrompt(prompt: string): boolean {
+  return /households with access to the internet/i.test(prompt);
+}
+
 interface RawWritingContentJson {
   tasks?: RawWritingTask[];
   task1?: RawWritingTask;
@@ -122,18 +135,15 @@ const InternetAccessBarChart = React.memo(function InternetAccessBarChart() {
         <h4 className="font-bold text-xs sm:text-sm md:text-base text-[#111827] tracking-tight">
           Percentage of Households with Internet Access (2005 vs 2015)
         </h4>
-        <p className="text-[11px] text-[#4b5563] mt-0.5">
-          Official IELTS Academic Writing Task 1 Data
-        </p>
       </div>
 
       <div className="flex justify-center gap-6 mb-4 text-xs font-semibold">
         <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-[2px] bg-[#0052cc]" />
+          <span className="inline-block w-3 h-3 rounded-xs bg-[#0052cc]" />
           <span className="text-[#374151]">2005</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-[2px] bg-emerald-600" />
+          <span className="inline-block w-3 h-3 rounded-xs bg-emerald-600" />
           <span className="text-[#374151]">2015</span>
         </div>
       </div>
@@ -151,22 +161,22 @@ const InternetAccessBarChart = React.memo(function InternetAccessBarChart() {
           {chartData.map((item) => (
             <div key={item.country} className="flex flex-col items-center h-full justify-end">
               <div className="flex items-end justify-center gap-1 sm:gap-1.5 w-full h-full">
-                <div className="flex flex-col items-center flex-1 max-w-[26px] h-full justify-end">
+                <div className="flex flex-col items-center flex-1 max-w-6.5 h-full justify-end">
                   <span className="text-[9px] sm:text-[10px] font-bold tabular-nums text-[#0052cc] mb-0.5">
                     {item.val2005}%
                   </span>
                   <div
-                    className="w-full bg-[#0052cc] rounded-t-[2px] transition-all duration-300"
+                    className="w-full bg-[#0052cc] rounded-t-xs transition-all duration-300"
                     style={{ height: `${item.val2005}%` }}
                     title={`2005: ${item.val2005}%`}
                   />
                 </div>
-                <div className="flex flex-col items-center flex-1 max-w-[26px] h-full justify-end">
+                <div className="flex flex-col items-center flex-1 max-w-6.5 h-full justify-end">
                   <span className="text-[9px] sm:text-[10px] font-bold tabular-nums text-emerald-700 mb-0.5">
                     {item.val2015}%
                   </span>
                   <div
-                    className="w-full bg-emerald-600 rounded-t-[2px] transition-all duration-300"
+                    className="w-full bg-emerald-600 rounded-t-xs transition-all duration-300"
                     style={{ height: `${item.val2015}%` }}
                     title={`2015: ${item.val2015}%`}
                   />
@@ -178,13 +188,6 @@ const InternetAccessBarChart = React.memo(function InternetAccessBarChart() {
             </div>
           ))}
         </div>
-      </div>
-      <div className="flex justify-between text-[10px] tabular-nums text-[#4b5563] mt-1 px-1">
-        <span>0%</span>
-        <span>25%</span>
-        <span>50%</span>
-        <span>75%</span>
-        <span>100%</span>
       </div>
     </div>
   );
@@ -217,8 +220,10 @@ interface WritingEditorPaneProps {
   coachHintsEnabled: boolean;
   theme: InsperaThemeTokens;
   sizeTokens: InsperaTextSizeTokens;
-  flushRef: React.MutableRefObject<() => void>;
+  flushRef: React.RefObject<() => void>;
   onRequestSubmit: () => void;
+  /** Time is up: the essay can be read and re-submitted but not edited. */
+  readOnly: boolean;
 }
 
 const WritingEditorPane = React.memo(function WritingEditorPane({
@@ -231,6 +236,7 @@ const WritingEditorPane = React.memo(function WritingEditorPane({
   sizeTokens,
   flushRef,
   onRequestSubmit,
+  readOnly,
 }: WritingEditorPaneProps) {
   const [draft, setDraft] = useState<string>(
     () => useExamStore.getState().answers[activeTask] || ''
@@ -262,6 +268,7 @@ const WritingEditorPane = React.memo(function WritingEditorPane({
   }, [flushToStore]);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (readOnly) return;
     const nextValue = e.target.value;
     latestDraftRef.current = nextValue;
     setDraft(nextValue);
@@ -305,7 +312,9 @@ const WritingEditorPane = React.memo(function WritingEditorPane({
             Your Response (Task {activeTask})
           </span>
           <span className={`text-[11px] ${theme.mutedText}`}>
-            Spell-check disabled (CD-IELTS standard) &bull; Auto-saved
+            {readOnly
+              ? 'Time is up. Editing is locked.'
+              : 'Spell-check disabled (CD-IELTS standard) \u2022 Auto-saved'}
           </span>
         </div>
 
@@ -313,6 +322,7 @@ const WritingEditorPane = React.memo(function WritingEditorPane({
           spellCheck={false}
           autoComplete="off"
           value={draft}
+          readOnly={readOnly}
           onChange={handleChange}
           onBlur={flushToStore}
           placeholder={`Type your IELTS Writing Task ${activeTask} response here...`}
@@ -417,10 +427,15 @@ function WritingExamContent() {
   const [upgradeMessage, setUpgradeMessage] = useState<string>('');
   const [submittedWordCount, setSubmittedWordCount] = useState<number>(0);
 
-  // AI Evaluation result state
-  const [evaluation, setEvaluation] = useState<AIWritingEvaluation | null>(null);
-  const [latestAttemptId, setLatestAttemptId] = useState<string | null>(null);
+  // AI evaluation results, kept per task so both survive a time-up submission
+  const [taskResults, setTaskResults] = useState<Partial<Record<1 | 2, WritingTaskResult>>>({});
+  const [showResult, setShowResult] = useState<boolean>(false);
+  const [isTimeUp, setIsTimeUp] = useState<boolean>(false);
   const [isModelEssayOpen, setIsModelEssayOpen] = useState<boolean>(false);
+
+  const currentResult = showResult ? (taskResults[activeTask] ?? null) : null;
+  const evaluation = currentResult?.evaluation ?? null;
+  const latestAttemptId = currentResult?.attemptId ?? null;
 
   const flushEditorRef = useRef<() => void>(() => {});
   const initExam = useExamStore((state) => state.initExam);
@@ -488,7 +503,12 @@ function WritingExamContent() {
             },
           });
 
-          initExam(`${testId}:writing`, 3600);
+          if (initExam(`${testId}:writing`, 3600) === 'expired') {
+            appToast.info(
+              'Time ran out while you were away',
+              'Your saved writing is being submitted for grading now.'
+            );
+          }
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -524,6 +544,50 @@ function WritingExamContent() {
   const currentMinWords =
     activeTask === 1 ? (prompts?.task1.minWords ?? 150) : (prompts?.task2.minWords ?? 250);
 
+  /** Grade one task. Throws on failure; returns 'limit' when the AI quota is used up. */
+  const gradeTask = useCallback(
+    async (taskNumber: 1 | 2, essay: string): Promise<GradeOutcome> => {
+      const res = await fetch('/api/grade-writing', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          testId,
+          taskNumber,
+          essay,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 403) {
+        setUpgradeMessage(
+          data.message ||
+            'You have reached your AI grading limit. Upgrade to IELTS Master BD Pro for higher daily evaluations.'
+        );
+        setShowUpgradeModal(true);
+        return 'limit';
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to grade essay. Please try again.');
+      }
+
+      useExamStore.getState().markAnswerGraded(taskNumber, essay);
+      setTaskResults((prev) => ({
+        ...prev,
+        [taskNumber]: {
+          evaluation: data as AIWritingEvaluation,
+          attemptId: typeof data.attemptId === 'string' ? data.attemptId : null,
+          wordCount: getWordCount(essay),
+        },
+      }));
+      return 'graded';
+    },
+    [testId]
+  );
+
   const performSubmission = useCallback(async () => {
     flushEditorRef.current();
     const essay = useExamStore.getState().answers[activeTask] || '';
@@ -540,38 +604,10 @@ function WritingExamContent() {
       setIsSubmitting(true);
       setSubmitError(null);
 
-      const res = await fetch('/api/grade-writing', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          testId,
-          taskNumber: activeTask,
-          essay,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (res.status === 403) {
-        setUpgradeMessage(
-          data.message ||
-            'You have reached your AI grading limit. Upgrade to IELTS Master BD Pro for higher daily evaluations.'
-        );
-        setShowUpgradeModal(true);
-        return;
+      if ((await gradeTask(activeTask, essay)) === 'graded') {
+        setShowResult(true);
+        appToast.success('Task Graded', `Your Writing Task ${activeTask} evaluation is ready.`);
       }
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to grade essay. Please try again.');
-      }
-
-      setEvaluation(data as AIWritingEvaluation);
-      if (data.attemptId) {
-        setLatestAttemptId(data.attemptId);
-      }
-      appToast.success('Task Graded', `Your Writing Task ${activeTask} evaluation is ready.`);
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : 'An unexpected error occurred during grading.';
@@ -580,7 +616,77 @@ function WritingExamContent() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [activeTask, testId]);
+  }, [activeTask, gradeTask]);
+
+  /**
+   * Time is up: lock editing and grade every task whose latest text hasn't been
+   * graded yet, so neither essay is lost.
+   */
+  const submitAllOnTimeUp = useCallback(async () => {
+    flushEditorRef.current();
+    setIsTimeUp(true);
+    setConfirmLowWordOpen(false);
+
+    const { answers, gradedAnswers } = useExamStore.getState();
+    const pending = ([1, 2] as const).filter((taskNumber) => {
+      const essay = answers[taskNumber] || '';
+      return essay.trim() !== '' && gradedAnswers[taskNumber] !== essay;
+    });
+
+    if (pending.length === 0) {
+      const wroteAnything = [1, 2].some((taskNumber) => (answers[taskNumber] || '').trim() !== '');
+      appToast.info(
+        'Time is up',
+        wroteAnything
+          ? 'Your writing had already been submitted.'
+          : 'No writing was saved, so nothing was submitted.'
+      );
+      return;
+    }
+
+    appToast.info(
+      'Time is up',
+      pending.length === 2
+        ? 'Submitting both tasks for grading...'
+        : `Submitting Task ${pending[0]} for grading...`
+    );
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const graded: Array<1 | 2> = [];
+    let failure: string | null = null;
+    for (const taskNumber of pending) {
+      try {
+        const outcome = await gradeTask(taskNumber, answers[taskNumber]);
+        if (outcome === 'limit') break;
+        graded.push(taskNumber);
+      } catch (err: unknown) {
+        failure = err instanceof Error ? err.message : 'Grading failed.';
+      }
+    }
+
+    setIsSubmitting(false);
+
+    if (graded.length > 0) {
+      setActiveTask((prev) => (graded.includes(prev) ? prev : graded[0]));
+      setShowResult(true);
+      appToast.success(
+        'Writing submitted',
+        graded.length === 2 ? 'Both tasks have been graded.' : `Task ${graded[0]} has been graded.`
+      );
+    }
+    if (failure) {
+      setSubmitError(failure);
+      appToast.error(
+        'Grading failed',
+        `${failure} Your writing is still saved on this device. Press Submit Task to try again.`
+      );
+    }
+  }, [gradeTask]);
+
+  const handleTimeExpired = useCallback(() => {
+    void submitAllOnTimeUp();
+  }, [submitAllOnTimeUp]);
 
   const handleRequestSubmitGrading = useCallback(() => {
     flushEditorRef.current();
@@ -605,7 +711,7 @@ function WritingExamContent() {
 
   if (loading) {
     return (
-      <div className={`h-[100dvh] flex flex-col items-center justify-center gap-3 ${theme.shell}`}>
+      <div className={`h-dvh flex flex-col items-center justify-center gap-3 ${theme.shell}`}>
         <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
         <p className={`text-sm font-medium ${theme.mutedText}`}>
           Loading IELTS Writing Simulator...
@@ -617,7 +723,7 @@ function WritingExamContent() {
   if (errorMsg || !prompts) {
     return (
       <div
-        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
+        className={`h-dvh w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
       >
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
@@ -644,7 +750,7 @@ function WritingExamContent() {
           {activeTask === 1 ? prompts.task1.title : prompts.task2.title}
         </span>
         <h2 className={`font-bold ${sizeTokens.heading}`}>
-          Official IELTS Writing Task {activeTask} Prompt
+          Writing Task {activeTask}
         </h2>
         <p className={`text-xs ${theme.mutedText}`}>
           {activeTask === 1
@@ -669,8 +775,12 @@ function WritingExamContent() {
               className="w-full max-h-80 h-auto object-contain"
             />
           </div>
-        ) : activeTask === 1 ? (
+        ) : activeTask === 1 && isInternetAccessPrompt(prompts.task1.prompt) ? (
           <InternetAccessBarChart />
+        ) : activeTask === 1 && prompts.task1.imageDescription ? (
+          <p className={`text-xs ${theme.mutedText}`}>
+            <strong>Visual data:</strong> {prompts.task1.imageDescription}
+          </p>
         ) : null}
       </div>
 
@@ -711,11 +821,12 @@ function WritingExamContent() {
       sizeTokens={sizeTokens}
       flushRef={flushEditorRef}
       onRequestSubmit={handleRequestSubmitGrading}
+      readOnly={isTimeUp}
     />
   );
 
   return (
-    <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
+    <div className={`h-dvh overflow-hidden flex flex-col select-none ${theme.shell}`}>
       <MobileExamWarning moduleName="Academic Writing" variant="inspera" />
 
       <InsperaHeader
@@ -724,6 +835,7 @@ function WritingExamContent() {
         submitLabel="Submit Task"
         showReviewButton={false}
         onSubmit={handleRequestSubmitGrading}
+        onTimeExpired={handleTimeExpired}
       />
 
       {/* TASK SWITCHER + COACH HINTS TOGGLE (OFF BY DEFAULT) */}
@@ -737,7 +849,7 @@ function WritingExamContent() {
               onClick={() => {
                 flushEditorRef.current();
                 setActiveTask(1);
-                setEvaluation(null);
+                setShowResult(isTimeUp);
               }}
               className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTask === 1 ? theme.activeTab : theme.idleTab
@@ -753,7 +865,7 @@ function WritingExamContent() {
               onClick={() => {
                 flushEditorRef.current();
                 setActiveTask(2);
-                setEvaluation(null);
+                setShowResult(isTimeUp);
               }}
               className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTask === 2 ? theme.activeTab : theme.idleTab
@@ -768,7 +880,7 @@ function WritingExamContent() {
           {evaluation && (
             <button
               type="button"
-              onClick={() => setEvaluation(null)}
+              onClick={() => setShowResult(false)}
               className={`text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer ${theme.accentText}`}
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -836,13 +948,13 @@ function WritingExamContent() {
               <div className="space-y-2 text-center md:text-left">
                 <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-[4px] text-xs font-semibold uppercase tracking-wider ${theme.cardMuted}`}>
                   <Sparkles className="w-3.5 h-3.5" />
-                  Official IELTS Examiner Criterion Evaluation
+                  AI Examiner Estimate
                 </div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
                   Writing Task {activeTask} Evaluation Report
                 </h1>
                 <p className={`text-xs sm:text-sm tabular-nums ${theme.mutedText}`}>
-                  Words Submitted: <strong>{submittedWordCount}</strong> &bull; Recommended Minimum:{' '}
+                  Words Submitted: <strong>{currentResult?.wordCount ?? submittedWordCount}</strong> &bull; Recommended Minimum:{' '}
                   <strong>{currentMinWords}</strong>
                 </p>
               </div>
@@ -871,7 +983,10 @@ function WritingExamContent() {
             {/* 4 OFFICIAL CRITERIA CARDS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Task Response', data: evaluation.taskResponse },
+                {
+                  label: activeTask === 1 ? 'Task Achievement' : 'Task Response',
+                  data: evaluation.taskResponse,
+                },
                 { label: 'Coherence & Cohesion', data: evaluation.coherenceCohesion },
                 { label: 'Lexical Resource', data: evaluation.lexicalResource },
                 { label: 'Grammatical Range', data: evaluation.grammaticalRange },
@@ -972,7 +1087,7 @@ function WritingExamContent() {
                   <div className="flex items-center gap-2">
                     <BookOpen className={`w-4 h-4 ${theme.accentText}`} />
                     <span className="text-sm font-bold">
-                      Examiner&apos;s Band 8.5+ Model Essay Excerpt
+                      AI-Written Model Answer
                     </span>
                   </div>
                   {isModelEssayOpen ? (
@@ -1015,10 +1130,10 @@ function WritingExamContent() {
             <div className={`pt-4 flex flex-wrap items-center justify-between gap-3 border-t ${theme.border}`}>
               <button
                 type="button"
-                onClick={() => setEvaluation(null)}
+                onClick={() => setShowResult(false)}
                 className={`px-4 py-2 rounded-[4px] text-xs sm:text-sm font-semibold cursor-pointer ${theme.secondaryButton}`}
               >
-                Back to Edit Essay
+                {isTimeUp ? 'View Essay' : 'Back to Edit Essay'}
               </button>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1028,7 +1143,7 @@ function WritingExamContent() {
                     onClick={() => router.push(`/exam/${testId}/results/${latestAttemptId}`)}
                     className={`px-4 py-2 rounded-[4px] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${theme.secondaryButton}`}
                   >
-                    View Official Results Page
+                    View Results Page
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1068,7 +1183,7 @@ function WritingExamContent() {
               <div className="space-y-1">
                 <h3 className="text-base font-bold">Essay Under Minimum Word Count</h3>
                 <p className={`text-xs sm:text-sm leading-relaxed tabular-nums ${theme.mutedText}`}>
-                  Your Task {activeTask} response is currently <strong>{submittedWordCount} words</strong>. IELTS requires at least <strong>{currentMinWords} words</strong> to avoid a Task Achievement penalty. Submit for AI grading anyway?
+                  Your Task {activeTask} response is currently <strong>{submittedWordCount} words</strong>. IELTS requires at least <strong>{currentMinWords} words</strong> to avoid a {activeTask === 1 ? 'Task Achievement' : 'Task Response'} penalty. Submit for AI grading anyway?
                 </p>
               </div>
             </div>
