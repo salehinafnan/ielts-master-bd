@@ -19,6 +19,7 @@ import {
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { SplitPaneLayout } from '@/components/exam/SplitPaneLayout';
+import { ExamSessionConflict } from '@/components/exam/ExamSessionConflict';
 import {
   INSPERA_CONTRAST_THEMES,
   INSPERA_TEXT_SIZES,
@@ -415,6 +416,7 @@ function WritingExamContent() {
   const [prompts, setPrompts] = useState<WritingPromptData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [hasConflict, setHasConflict] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -503,7 +505,10 @@ function WritingExamContent() {
             },
           });
 
-          if (initExam(`${testId}:writing`, 3600) === 'expired') {
+          const initResult = initExam(`${testId}:writing`, 3600);
+          if (initResult === 'conflict') {
+            setHasConflict(true);
+          } else if (initResult === 'expired') {
             appToast.info(
               'Time ran out while you were away',
               'Your saved writing is being submitted for grading now.'
@@ -740,6 +745,17 @@ function WritingExamContent() {
           </button>
         </div>
       </div>
+    );
+  }
+
+  if (hasConflict) {
+    return (
+      <ExamSessionConflict
+        onDiscard={() => {
+          initExam(`${testId}:writing`, 3600, { force: true });
+          setHasConflict(false);
+        }}
+      />
     );
   }
 

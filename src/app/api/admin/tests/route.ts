@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { validateTestUpload } from '@/lib/test-validation';
+import { getExamQuestions, normalizeTestContent } from '@/lib/test-content';
 
 const VALID_CATEGORIES = new Set(['full_mock', 'cambridge_companion']);
 const VALID_MODULES = new Set(['reading', 'listening', 'writing', 'speaking']);
@@ -36,6 +38,7 @@ export async function POST(req: NextRequest) {
       content_json?: unknown;
       answer_key_json?: unknown;
       answer_key_verified?: unknown;
+      reading_variant?: unknown;
     };
 
     const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -55,15 +58,53 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Cambridge keys are used for grading only after an admin confirms they were
-    // checked against the printed book (see isAnswerKeyTrusted).
-    const contentJson =
-      testCategory === 'cambridge_companion' && !Array.isArray(body.content_json)
-        ? {
-            ...(body.content_json as Record<string, unknown>),
-            answerKeyVerified: body.answer_key_verified === true,
-          }
-        : body.content_json;
+    const audioUrl =
+      typeof body.audio_url === 'string' && body.audio_url.trim() ? body.audio_url.trim() : null;
+    const isObjective = moduleType === 'reading' || moduleType === 'listening';
+
+    // Content-level settings: Cambridge keys are used for grading only after an
+    // admin confirms they were checked against the printed book (see
+    // isAnswerKeyTrusted); Reading can use the General Training band table.
+    let contentJson: unknown = body.content_json;
+    if (!Array.isArray(body.content_json)) {
+      const extra: Record<string, unknown> = {};
+      if (testCategory === 'cambridge_companion') {
+        extra.answerKeyVerified = body.answer_key_verified === true;
+      }
+      if (moduleType === 'reading') {
+        extra.readingVariant =
+          body.reading_variant === 'general_training' ? 'general_training' : 'academic';
+      }
+      contentJson = { ...(body.content_json as Record<string, unknown>), ...extra };
+    }
+
+    let answerKeyJson: unknown = body.answer_key_json || null;
+    let warnings: string[] = [];
+    if (isObjective) {
+      const report = validateTestUpload({
+        moduleType,
+        testCategory,
+        content: contentJson,
+        answerKey: answerKeyJson,
+        audioUrl: moduleType === 'listening' ? audioUrl : undefined,
+      });
+      if (report.errors.length > 0) {
+        return NextResponse.json(
+          {
+            error: `The test has ${report.errors.length} problem${report.errors.length === 1 ? '' : 's'} to fix before it can be uploaded.`,
+            errors: report.errors,
+            warnings: report.warnings,
+          },
+          { status: 422 }
+        );
+      }
+      warnings = report.warnings;
+      // Answers live in the content; a second copy of the key could drift.
+      // Only answer-key-only uploads (Cambridge Companion) keep it.
+      if (getExamQuestions(normalizeTestContent(contentJson, { moduleType })).length > 0) {
+        answerKeyJson = null;
+      }
+    }
 
     const adminDb = createAdminClient();
     const { data, error } = await adminDb
@@ -73,9 +114,9 @@ export async function POST(req: NextRequest) {
         test_category: testCategory,
         module_type: moduleType,
         is_premium: Boolean(body.is_premium),
-        audio_url: typeof body.audio_url === 'string' && body.audio_url.trim() ? body.audio_url.trim() : null,
+        audio_url: audioUrl,
         content_json: contentJson,
-        answer_key_json: body.answer_key_json || null,
+        answer_key_json: answerKeyJson,
       })
       .select('id')
       .single();
@@ -84,7 +125,7 @@ export async function POST(req: NextRequest) {
       throw new Error(error.message);
     }
 
-    return NextResponse.json({ id: data?.id });
+    return NextResponse.json({ id: data?.id, warnings });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to upload test';
     return NextResponse.json({ error: message }, { status: 500 });

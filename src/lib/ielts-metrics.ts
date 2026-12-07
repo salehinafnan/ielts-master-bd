@@ -3,6 +3,7 @@ import {
   getMinimumRawForObjectiveBand,
   roundIeltsBand,
 } from '@/lib/ielts-scoring';
+import { getQuestionTypeLabel, getQuestionTypeTip } from '@/lib/question-types';
 
 export type IeltsModule = 'listening' | 'reading' | 'writing' | 'speaking';
 
@@ -85,31 +86,6 @@ export interface WeaknessCategorySummary {
   total: number;
   tip: string;
 }
-
-export const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
-  TFNG: 'True / False / Not Given',
-  YNNG: 'Yes / No / Not Given',
-  MCQ_SINGLE: 'Multiple Choice (Single Answer)',
-  MCQ_MULTIPLE: 'Multiple Choice (Multiple Answers)',
-  MATCHING_HEADINGS: 'Matching Headings',
-  FILL_BLANKS: 'Sentence & Note Completion',
-  SUMMARY_COMPLETION: 'Summary Completion',
-};
-
-export const CATEGORY_STUDY_TIPS: Record<string, string> = {
-  TFNG: 'Pay close attention to qualifiers like "all", "some", and "always". If the passage neither confirms nor contradicts the statement, select NOT GIVEN.',
-  YNNG: "Focus on distinguishing the writer's personal arguments and perspective rather than merely searching for explicit factual data.",
-  MCQ_SINGLE:
-    'Eliminate distractor choices that lift identical words from the passage but distort the logical meaning.',
-  MCQ_MULTIPLE:
-    'Verify each selected option independently against the passage so partial overlaps do not trap you.',
-  MATCHING_HEADINGS:
-    'Skim the introductory and concluding sentences of each paragraph to identify main ideas before reading the options.',
-  FILL_BLANKS:
-    'Check grammatical agreement and ensure you never exceed the instructed word and number limits.',
-  SUMMARY_COMPLETION:
-    'Predict the required part of speech for each blank and search the text for synonyms and paraphrases.',
-};
 
 function roundTenth(val: number): number {
   return Math.round(val * 10) / 10;
@@ -412,13 +388,11 @@ export function computeWeaknessSummary(attempts: RawAttemptRecord[]): {
     .filter(([, s]) => s.total > 0)
     .map(([cat, s]) => ({
       category: cat,
-      name: CATEGORY_DISPLAY_NAMES[cat] || cat,
+      name: getQuestionTypeLabel(cat),
       accuracy: Math.round((s.correct / s.total) * 100),
       correct: s.correct,
       total: s.total,
-      tip:
-        CATEGORY_STUDY_TIPS[cat] ||
-        'Review your errors carefully and practice focused question drills for this specific type.',
+      tip: getQuestionTypeTip(cat),
     }))
     .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total)
     .slice(0, 3);

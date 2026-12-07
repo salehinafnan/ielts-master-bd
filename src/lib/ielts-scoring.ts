@@ -1,9 +1,12 @@
-import {
+import type {
   AIWritingEvaluation,
   AISpeakingEvaluation,
+  AnswerWordLimit,
   QuestionCategory,
   QuestionItem,
-} from '@/lib/types';
+  ReadingVariant,
+} from './types';
+import { getAnswerMode, getQuestionTypeTip } from './question-types';
 
 /**
  * Clamp and round any band estimate using official British Council / IDP rules
@@ -93,14 +96,26 @@ export function calculateGeneralReadingBand(rawScore: number): number {
  * Derive the minimum raw score (/40) required to achieve a target band
  * directly from the official grading tables so UI guidance never diverges from grading.
  */
+/** Raw score to band for one Reading or Listening paper. */
+export function calculateObjectiveBand(
+  moduleType: 'listening' | 'reading',
+  rawScore: number,
+  readingVariant: ReadingVariant = 'academic'
+): number {
+  if (moduleType === 'listening') return calculateListeningBand(rawScore);
+  return readingVariant === 'general_training'
+    ? calculateGeneralReadingBand(rawScore)
+    : calculateAcademicReadingBand(rawScore);
+}
+
 export function getMinimumRawForObjectiveBand(
   moduleType: 'listening' | 'reading',
-  targetBand: number
+  targetBand: number,
+  readingVariant: ReadingVariant = 'academic'
 ): number | null {
   const clampedTarget = roundIeltsBand(targetBand);
   if (clampedTarget <= 0) return 0;
-  const calc =
-    moduleType === 'listening' ? calculateListeningBand : calculateAcademicReadingBand;
+  const calc = (raw: number) => calculateObjectiveBand(moduleType, raw, readingVariant);
   for (let raw = 0; raw <= 40; raw++) {
     if (calc(raw) >= clampedTarget) {
       return raw;
@@ -202,16 +217,8 @@ export function combineWritingTaskBands(task1Band: number | null, task2Band: num
 }
 
 /** Question types where the student picks from a fixed list (letters, numerals, T/F/NG). */
-const OPTION_CATEGORIES: ReadonlySet<QuestionCategory> = new Set<QuestionCategory>([
-  'TFNG',
-  'YNNG',
-  'MCQ_SINGLE',
-  'MCQ_MULTIPLE',
-  'MATCHING_HEADINGS',
-]);
-
 export function isOptionCategory(category: QuestionCategory | string | undefined): boolean {
-  return category !== undefined && OPTION_CATEGORIES.has(category as QuestionCategory);
+  return category !== undefined && getAnswerMode(category) !== 'typed';
 }
 
 function cleanAnswer(val: string): string {
@@ -257,9 +264,42 @@ export function expandOptionalWords(answer: string, depth = 0): string[] {
   ];
 }
 
-function checkTypedAnswer(userAnswer: string, acceptableAnswers: string[]): boolean {
+/**
+ * Count an answer the way IELTS does: hyphenated words are one word, and any
+ * token containing a digit ("72", "1,500", "9.30") is a number.
+ */
+export function countAnswerWords(answer: string): { words: number; numbers: number } {
+  const tokens = normalizeTypedAnswer(answer).split(' ').filter(Boolean);
+  let numbers = 0;
+  for (const token of tokens) {
+    if (/\d/.test(token)) numbers += 1;
+  }
+  return { words: tokens.length - numbers, numbers };
+}
+
+/**
+ * Whether an answer keeps to the stated limit. With "AND/OR A NUMBER" one
+ * number is allowed on top of the words; otherwise a number counts as a word.
+ */
+export function fitsWordLimit(answer: string, limit: AnswerWordLimit | undefined): boolean {
+  if (!limit) return true;
+  const { words, numbers } = countAnswerWords(answer);
+  if (limit.number) {
+    if (numbers > 1) return words + numbers <= limit.words;
+    return words <= limit.words;
+  }
+  return words + numbers <= limit.words;
+}
+
+function checkTypedAnswer(
+  userAnswer: string,
+  acceptableAnswers: string[],
+  wordLimit?: AnswerWordLimit
+): boolean {
   const user = normalizeTypedAnswer(userAnswer);
   if (!user) return false;
+  // An answer over the word limit is wrong even if it contains the right words.
+  if (!fitsWordLimit(user, wordLimit)) return false;
   return acceptableAnswers.some((acceptable) =>
     expandOptionalWords(String(acceptable)).some(
       (variant) => normalizeTypedAnswer(variant) === user
@@ -298,19 +338,22 @@ export function extractOptionToken(val: string): string {
  *   letter, so "St. John's" can no longer match "St. Mary's" and "cornmeal,
  *   maize" (hedging with two answers) is wrong.
  * - Option answers (T/F/NG, Y/N/NG, MCQ, headings) compare option tokens.
+ * - Typed answers over the group's word limit are wrong.
  * - Only MCQ_MULTIPLE treats several acceptable answers as a required set.
+ *   (Grouped "choose TWO" questions are marked per letter in test-marking.ts.)
  */
 export function checkObjectiveAnswer(
   userAnswer: string,
   acceptableAnswers: string[],
-  category: QuestionCategory | string
+  category: QuestionCategory | string,
+  wordLimit?: AnswerWordLimit
 ): boolean {
   if (!userAnswer || !acceptableAnswers || acceptableAnswers.length === 0) {
     return false;
   }
 
   if (!isOptionCategory(category)) {
-    return checkTypedAnswer(userAnswer, acceptableAnswers);
+    return checkTypedAnswer(userAnswer, acceptableAnswers, wordLimit);
   }
 
   const cleanedUser = cleanAnswer(userAnswer);
@@ -353,19 +396,14 @@ export function checkObjectiveAnswer(
   return matchesSet(required);
 }
 
-const CATEGORY_RECOMMENDATIONS: Record<QuestionCategory, string> = {
-  TFNG: 'Practice skimming for True/False/Not Given — focus on identifying keywords that match or contradict the passage.',
-  YNNG: "Focus on understanding the writer's claims and arguments rather than looking solely for factual data.",
-  MCQ_SINGLE: 'Eliminate unlikely options first and look out for absolute qualifying words such as always or never.',
-  MCQ_MULTIPLE: 'Verify each selected option independently against the passage rather than relying on general impressions.',
-  MATCHING_HEADINGS: 'Read the topic sentences and concluding sentences of paragraphs before checking the heading list.',
-  FILL_BLANKS: 'Check grammatical agreement and make sure you do not exceed the stated word or number limit.',
-  SUMMARY_COMPLETION: 'Determine the expected part of speech for each gap and search for paraphrased expressions.',
-};
-
+/**
+ * Accuracy per question type. Pass `isCorrect` (from markTestAnswers) so
+ * grouped questions and word limits are marked the same way as the score.
+ */
 export function generateWeaknessBreakdown(
   questions: QuestionItem[],
-  userAnswers: Record<number, string>
+  userAnswers: Record<number, string>,
+  isCorrect?: (question: QuestionItem) => boolean
 ): Record<string, { correct: number; total: number; percentage: number; recommendation: string }> {
   const breakdown: Record<
     string,
@@ -378,7 +416,10 @@ export function generateWeaknessBreakdown(
     }
     breakdown[q.category].total += 1;
     const answer = userAnswers[q.questionNumber];
-    if (answer && checkObjectiveAnswer(answer, q.correctAnswers, q.category)) {
+    const correct = isCorrect
+      ? isCorrect(q)
+      : Boolean(answer && checkObjectiveAnswer(answer, q.correctAnswers, q.category));
+    if (correct) {
       breakdown[q.category].correct += 1;
     }
   }
@@ -388,9 +429,7 @@ export function generateWeaknessBreakdown(
     const percentage = item.total > 0 ? Math.round((item.correct / item.total) * 100) : 0;
     item.percentage = percentage;
     if (percentage < 60) {
-      item.recommendation =
-        CATEGORY_RECOMMENDATIONS[category as QuestionCategory] ??
-        'Review errors and practice focused drills for this question type.';
+      item.recommendation = getQuestionTypeTip(category);
     }
   }
 

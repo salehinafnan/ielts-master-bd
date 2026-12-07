@@ -78,14 +78,30 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser.
 
+### 5. Adding Reading and Listening Tests
+
+Each section of `content_json` holds `questionGroups`: a question type, the questions, and optional shared parts (an options list, a `wordLimit`, a notes/form/table/flow-chart/summary `layout` with `{{n}}` gaps, or an image). Instructions such as "Choose NO MORE THAN TWO WORDS from the passage" are generated from the type and word limit. The full format is documented in [`src/lib/types.ts`](./src/lib/types.ts); the admin uploader has a sample.
+
+Answers live in the content, so leave `answer_key_json` empty for mock tests. It is only used for Cambridge Companion key-only uploads.
+
+Every upload is checked (numbering, answer key, word limits, answers leaking into questions, answers present in the passage, passage length, distractors). Errors block the upload; warnings are shown in the admin panel. To check the seed file (needs Node 22.18 or newer):
+
+```bash
+npm run check:content
+```
+
 ---
 
 ## 📂 Project Structure
 
 - `src/app/(exam-engine)/exam/[testId]/` — Dedicated test engines (Reading, Listening, Writing, Speaking, Results).
 - `src/app/(dashboard)/` — Student dashboard, test catalogs, Cambridge grader, pricing, admin moderation.
-- `src/components/exam/` — Inspera top header, bottom question palette, right-click highlighting system.
+- `src/components/exam/` — Inspera top header, bottom question palette, right-click highlighting system, Listening player.
+- `src/components/exam/questions/` — Question types: drag-and-drop matching, completion layouts, choice questions.
 - `src/store/useExamStore.ts` — Persistent Zustand store managing test session states.
+- `src/lib/test-content.ts` — Reads stored test content into question groups with standard instructions.
+- `src/lib/test-marking.ts` — Marks a paper (word limits, "choose TWO") and builds the results review.
+- `src/lib/test-validation.ts` — The content checker used on upload and by `npm run check:content`.
 - `src/lib/ielts-scoring.ts` — IELTS band conversion and answer marking.
 
 ---

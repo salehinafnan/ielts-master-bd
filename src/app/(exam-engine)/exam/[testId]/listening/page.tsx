@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useMemo, useCallback, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
+import type { ExamContent } from '@/lib/test-content';
 import {
   useExamStore,
   ensureExamStoreRehydrated,
@@ -10,181 +10,89 @@ import {
   ExamTextSize,
 } from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
-import { InsperaFooter } from '@/components/exam/InsperaFooter';
-import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
+import { InsperaFooter, type SectionRange } from '@/components/exam/InsperaFooter';
+import { QuestionGroupView } from '@/components/exam/questions/QuestionGroupView';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
-import {
-  INSPERA_CONTRAST_THEMES,
-  INSPERA_TEXT_SIZES,
-  InsperaThemeTokens,
-} from '@/components/exam/inspera-theme';
+import { ExamSessionConflict } from '@/components/exam/ExamSessionConflict';
+import { ListeningAudioBar } from '@/components/exam/ListeningAudioBar';
+import { ListeningIntro } from '@/components/exam/ListeningIntro';
+import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
 import { sanitizePassageHtml } from '@/lib/sanitize-html';
 import { appToast } from '@/components/ui/toast';
-import {
-  Volume2,
-  VolumeX,
-  Play,
-  Pause,
-  Lock,
-  Loader2,
-  AlertCircle,
-  ChevronRight,
-  ChevronLeft,
-} from 'lucide-react';
+import { Loader2, AlertCircle, ChevronRight, ChevronLeft, Clock } from 'lucide-react';
 
-const ListeningAudioBar = React.memo(function ListeningAudioBar({
-  audioUrl,
-  theme,
-}: {
-  audioUrl: string | null;
-  theme: InsperaThemeTokens;
-}) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const lastTimeRef = useRef<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [volume, setVolume] = useState<number>(1);
-  const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(0);
+/** Checking time after the recording ends, as in the computer-delivered test. */
+const CHECK_SECONDS = 120;
 
-  const handleTimeUpdate = () => {
-    if (audioRef.current) {
-      lastTimeRef.current = audioRef.current.currentTime;
-      setCurrentTime(audioRef.current.currentTime);
-    }
-  };
+type Phase = 'loading' | 'error' | 'conflict' | 'intro' | 'test';
 
-  const handleSeeking = () => {
-    if (audioRef.current) {
-      const delta = Math.abs(audioRef.current.currentTime - lastTimeRef.current);
-      if (delta > 0.5) {
-        audioRef.current.currentTime = lastTimeRef.current;
-      }
-    }
-  };
+/**
+ * Download the whole recording before the test starts, so it can't stall
+ * half-way through a part. Returns an object URL for the downloaded file.
+ */
+async function downloadRecording(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (fraction: number | null) => void
+): Promise<string> {
+  const res = await fetch(url, { signal });
+  if (!res.ok || !res.body) throw new Error(`Audio request failed (${res.status})`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const reader = res.body.getReader();
+  const chunks: BlobPart[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress(total > 0 ? Math.min(1, received / total) : null);
+  }
+  const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'audio/mpeg' });
+  return URL.createObjectURL(blob);
+}
 
-  const togglePlayPause = () => {
-    if (!audioRef.current) return;
-    if (isPlaying) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => {
-          appToast.error('Audio Playback Unavailable', 'Unable to start audio track in this browser.');
-        });
-    }
-  };
-
-  const handleVolumeChange = (newVolume: number) => {
-    setVolume(newVolume);
-    if (audioRef.current) {
-      audioRef.current.volume = newVolume;
-    }
-  };
-
-  const formatAudioTime = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = Math.floor(sec % 60);
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
-
-  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
-  return (
-    <div
-      className={`px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 ${theme.audioBar}`}
-    >
-      {audioUrl ? (
-        <audio
-          ref={audioRef}
-          src={audioUrl}
-          onTimeUpdate={handleTimeUpdate}
-          onSeeking={handleSeeking}
-          onLoadedMetadata={() => {
-            if (audioRef.current) setDuration(audioRef.current.duration);
-          }}
-          onEnded={() => setIsPlaying(false)}
-          preload="metadata"
-        />
-      ) : null}
-
-      <div className="flex items-center gap-3 min-w-0 flex-1 max-w-xl">
-        <button
-          type="button"
-          onClick={togglePlayPause}
-          disabled={!audioUrl}
-          aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-          className={`w-8 h-8 rounded-[4px] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer ${theme.accentButton}`}
-        >
-          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-        </button>
-
-        <div className="font-mono tabular-nums text-xs shrink-0">
-          <span className="font-semibold">{formatAudioTime(currentTime)}</span>
-          <span className={`mx-1 ${theme.mutedText}`}>/</span>
-          <span className={theme.mutedText}>{formatAudioTime(duration || 0)}</span>
-        </div>
-
-        {/* Read-only locked progress indicator (no seeking allowed) */}
-        <div
-          aria-hidden="true"
-          className={`hidden sm:block flex-1 h-1.5 rounded-full overflow-hidden border ${theme.border} bg-black/10`}
-        >
-          <div
-            className="h-full bg-[#0052cc] transition-[width] duration-200"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-      </div>
-
-      <div
-        className={`hidden md:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[4px] font-medium ${theme.cardMuted}`}
-      >
-        <Lock className="w-3 h-3 text-amber-600" />
-        <span>CD-IELTS Mode: Seeking Locked</span>
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => handleVolumeChange(volume === 0 ? 1 : 0)}
-          aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
-          className={`p-1 rounded cursor-pointer ${theme.mutedText}`}
-        >
-          {volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-        </button>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={volume}
-          onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-          aria-label="Audio volume"
-          className="w-16 sm:w-24 h-1.5 rounded-lg cursor-pointer accent-[#0052cc]"
-        />
-      </div>
-    </div>
-  );
-});
+function revealQuestion(questionNumber: number) {
+  setTimeout(() => {
+    const elem = document.getElementById(`question-${questionNumber}`);
+    if (!elem) return;
+    elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (elem instanceof HTMLInputElement) elem.focus({ preventScroll: true });
+  }, 60);
+}
 
 function ListeningExamContent() {
   const params = useParams();
   const router = useRouter();
   const testId = params?.testId as string;
+  const examKey = `${testId}:listening`;
 
-  const [content, setContent] = useState<ReadingListeningTestContent | null>(null);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [content, setContent] = useState<ExamContent | null>(null);
   const [testTitle, setTestTitle] = useState<string>('IELTS Listening Test');
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<number>(1);
   const [activeSectionIdx, setActiveSectionIdx] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
+  // Recording
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const lastTimeRef = useRef<number>(0);
+  const allowSeekRef = useRef<boolean>(false);
+  const stoppingRef = useRef<boolean>(false);
+  const [audioSrc, setAudioSrc] = useState<string | null>(null);
+  const [canPlayThrough, setCanPlayThrough] = useState<boolean>(false);
+  const [downloaded, setDownloaded] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [bufferProgress, setBufferProgress] = useState<number | null>(0);
+  const [duration, setDuration] = useState<number>(0);
+  const [volume, setVolume] = useState<number>(1);
+  const [audioStatus, setAudioStatus] = useState<'playing' | 'stopped' | 'finished'>('stopped');
+  const [playingPartIdx, setPlayingPartIdx] = useState<number>(-1);
+
+  const peekExam = useExamStore((state) => state.peekExam);
   const initExam = useExamStore((state) => state.initExam);
   const resetExam = useExamStore((state) => state.resetExam);
   const examContrast: ExamContrast = useExamStore((state) => state.examContrast ?? 'white');
@@ -199,115 +107,183 @@ function ListeningExamContent() {
     let isMounted = true;
     async function fetchTest() {
       try {
-        setLoading(true);
         setErrorMsg(null);
-        const [res] = await Promise.all([
-          fetch(`/api/tests/${testId}`),
-          ensureExamStoreRehydrated(),
-        ]);
+        const [res] = await Promise.all([fetch(`/api/tests/${testId}`), ensureExamStoreRehydrated()]);
         const data = await res.json().catch(() => null);
 
         if (res.status === 403) {
           router.push('/pricing');
           return;
         }
-
         if (!res.ok || !data) {
           throw new Error(data?.error || 'Failed to load test details.');
         }
-
         if (data.module_type && data.module_type !== 'listening') {
-          throw new Error('The requested mock test is not an Academic Listening exam.');
+          throw new Error('The requested mock test is not a Listening exam.');
         }
+        if (!isMounted) return;
 
-        if (isMounted) {
-          setTestTitle(data.title);
-          setAudioUrl(data.audio_url || null);
-          const parsedContent = data.content_json as ReadingListeningTestContent;
-          setContent(parsedContent);
-          if (initExam(`${testId}:listening`, 1800) === 'expired') {
-            appToast.info(
-              'Time ran out while you were away',
-              'Your saved answers are being submitted now.'
-            );
-          }
+        setTestTitle(data.title);
+        setAudioUrl(data.audio_url || null);
+        setContent(data.content_json as ExamContent);
+
+        // The timer starts with the recording, so nothing is started here.
+        const status = peekExam(`${testId}:listening`);
+        if (status === 'running') {
+          setAudioStatus('stopped');
+          setPhase('test');
+        } else if (status === 'expired') {
+          initExam(`${testId}:listening`, 0);
+          setAudioStatus('finished');
+          setPhase('test');
+          appToast.info('Time ran out while you were away', 'Your saved answers are being submitted now.');
+        } else if (status === 'conflict') {
+          setPhase('conflict');
+        } else {
+          setPhase('intro');
         }
       } catch (err: unknown) {
         if (isMounted) {
           setErrorMsg(err instanceof Error ? err.message : 'An unexpected error occurred.');
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
+          setPhase('error');
         }
       }
     }
 
     fetchTest();
-
     return () => {
       isMounted = false;
     };
-  }, [testId, initExam, router]);
+  }, [testId, peekExam, initExam, router]);
 
-  const allQuestions = useMemo<QuestionItem[]>(() => {
-    if (!content?.sections) return [];
-    return content.sections.flatMap((s) => s.questions || []);
-  }, [content]);
+  // Download the recording as soon as the test loads.
+  useEffect(() => {
+    if (!audioUrl) return;
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
 
-  const totalQuestions = useMemo(() => {
-    if (allQuestions.length === 0) return 40;
-    return Math.max(...allQuestions.map((q) => q.questionNumber), 40);
-  }, [allQuestions]);
+    downloadRecording(audioUrl, controller.signal, setBufferProgress)
+      .then((url) => {
+        objectUrl = url;
+        setDownloaded(true);
+        setAudioSrc(url);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        // Some hosts block downloads from scripts; let the player buffer it instead.
+        setBufferProgress(null);
+        setAudioSrc(audioUrl);
+      });
 
-  const footerSections = useMemo(() => {
-    if (!content?.sections || content.sections.length === 0) {
-      return [{ start: 1, end: 40, label: 'Part 1' }];
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [audioUrl]);
+
+  // Media keys and headset buttons must not pause or skip the recording.
+  useEffect(() => {
+    if (phase !== 'test' || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const actions: MediaSessionAction[] = ['pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'];
+    for (const action of actions) {
+      try {
+        navigator.mediaSession.setActionHandler(action, () => {});
+      } catch {
+        /* action not supported */
+      }
     }
-    return content.sections.map((sec, idx) => {
-      const qNums = sec.questions.map((q) => q.questionNumber);
-      const start = qNums.length > 0 ? Math.min(...qNums) : idx * 10 + 1;
-      const end = qNums.length > 0 ? Math.max(...qNums) : (idx + 1) * 10;
+    return () => {
+      for (const action of actions) {
+        try {
+          navigator.mediaSession.setActionHandler(action, null);
+        } catch {
+          /* action not supported */
+        }
+      }
+    };
+  }, [phase]);
+
+  // Ready once the browser says it can play to the end, or once the whole file
+  // is downloaded and its length is known (iOS never says the former before a tap).
+  const audioReady = canPlayThrough || (downloaded && duration > 0);
+
+  const sections = useMemo(() => content?.sections ?? [], [content]);
+
+  const footerSections = useMemo<SectionRange[]>(() => {
+    if (sections.length === 0) return [{ start: 1, end: 40, label: 'Part 1' }];
+    return sections.map((sec, idx) => {
+      const firsts = sec.groups.map((g) => g.firstQuestion);
+      const lasts = sec.groups.map((g) => g.lastQuestion);
       return {
-        start,
-        end,
-        label: sec.title || `Part ${sec.sectionNumber}`,
+        start: firsts.length > 0 ? Math.min(...firsts) : idx * 10 + 1,
+        end: lasts.length > 0 ? Math.max(...lasts) : (idx + 1) * 10,
+        label: `Part ${sec.sectionNumber}`,
       };
     });
-  }, [content]);
+  }, [sections]);
+
+  const totalQuestions = useMemo(() => Math.max(40, ...footerSections.map((s) => s.end)), [footerSections]);
+
+  const partStarts = useMemo(
+    () => sections.map((s, idx) => (typeof s.audioTimestampStart === 'number' ? s.audioTimestampStart : idx === 0 ? 0 : null)),
+    [sections]
+  );
+
+  /** Put the recording where it would be if it had kept playing, then play. */
+  const playFromLivePosition = useCallback(async () => {
+    const audio = audioRef.current;
+    const endsAt = useExamStore.getState().examEndsAt;
+    if (!audio || !endsAt || duration <= 0) return;
+    const remaining = (endsAt - Date.now()) / 1000;
+    const position = Math.ceil(duration) + CHECK_SECONDS - remaining;
+    if (position >= duration - 0.25) {
+      setAudioStatus('finished');
+      return;
+    }
+    allowSeekRef.current = true;
+    audio.currentTime = Math.max(0, position);
+    lastTimeRef.current = audio.currentTime;
+    audio.volume = volume;
+    try {
+      await audio.play();
+      allowSeekRef.current = false;
+      setAudioStatus('playing');
+    } catch {
+      allowSeekRef.current = false;
+      setAudioStatus('stopped');
+      appToast.error('Audio could not start', 'Select Continue recording to try again.');
+    }
+  }, [duration, volume]);
+
+  const handleStart = useCallback(() => {
+    if (!audioReady || duration <= 0) return;
+    initExam(examKey, Math.ceil(duration) + CHECK_SECONDS, { force: true });
+    setPhase('test');
+    void playFromLivePosition();
+  }, [audioReady, duration, initExam, examKey, playFromLivePosition]);
+
+  const handleVolumeChange = useCallback((next: number) => {
+    setVolume(next);
+    if (audioRef.current) audioRef.current.volume = next;
+  }, []);
 
   const handleNavigate = useCallback(
     (qNum: number) => {
       setCurrentQuestion(qNum);
-
-      if (content?.sections) {
-        const secIdx = content.sections.findIndex((sec) =>
-          sec.questions.some((q) => q.questionNumber === qNum)
-        );
-        if (secIdx !== -1 && secIdx !== activeSectionIdx) {
-          setActiveSectionIdx(secIdx);
-        }
-      }
-
-      setTimeout(() => {
-        const elem = document.getElementById(`question-${qNum}`);
-        if (elem) {
-          elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 60);
+      const secIdx = footerSections.findIndex((r) => qNum >= r.start && qNum <= r.end);
+      if (secIdx !== -1) setActiveSectionIdx(secIdx);
+      revealQuestion(qNum);
     },
-    [content, activeSectionIdx]
+    [footerSections]
   );
 
   const handleSelectPart = useCallback(
     (idx: number) => {
       setActiveSectionIdx(idx);
-      const firstQ = content?.sections?.[idx]?.questions?.[0]?.questionNumber;
-      if (firstQ) {
-        setCurrentQuestion(firstQ);
-      }
+      const first = footerSections[idx]?.start;
+      if (first) setCurrentQuestion(first);
     },
-    [content]
+    [footerSections]
   );
 
   const handleSubmit = useCallback(async () => {
@@ -318,11 +294,7 @@ function ListeningExamContent() {
       const res = await fetch('/api/grade-objective', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testId,
-          userAnswers: currentAnswers,
-          moduleType: 'listening',
-        }),
+        body: JSON.stringify({ testId, userAnswers: currentAnswers, moduleType: 'listening' }),
       });
 
       const data = await res.json();
@@ -330,6 +302,8 @@ function ListeningExamContent() {
         throw new Error(data.error || 'Failed to submit test.');
       }
 
+      stoppingRef.current = true;
+      audioRef.current?.pause();
       resetExam();
       startTransition(() => {
         router.push(`/exam/${testId}/results/${data.attemptId}`);
@@ -341,30 +315,61 @@ function ListeningExamContent() {
     }
   }, [isSubmitting, testId, resetExam, router]);
 
-  if (loading) {
+  const audioElement = audioSrc ? (
+    <audio
+      ref={audioRef}
+      src={audioSrc}
+      preload="auto"
+      onLoadedMetadata={(e) => {
+        const d = e.currentTarget.duration;
+        if (Number.isFinite(d) && d > 0) setDuration(d);
+      }}
+      onCanPlayThrough={() => setCanPlayThrough(true)}
+      onError={() => setAudioError('The recording could not be loaded. Check your connection and reload the page.')}
+      onTimeUpdate={(e) => {
+        const t = e.currentTarget.currentTime;
+        lastTimeRef.current = t;
+        let idx = -1;
+        partStarts.forEach((start, i) => {
+          if (start !== null && t >= start) idx = i;
+        });
+        if (idx !== playingPartIdx) setPlayingPartIdx(idx);
+      }}
+      onSeeking={(e) => {
+        // Block seeking; only playFromLivePosition may move the recording.
+        if (allowSeekRef.current) return;
+        const audio = e.currentTarget;
+        if (Math.abs(audio.currentTime - lastTimeRef.current) > 0.5) {
+          audio.currentTime = lastTimeRef.current;
+        }
+      }}
+      onSeeked={() => {
+        allowSeekRef.current = false;
+      }}
+      onPause={(e) => {
+        if (stoppingRef.current || e.currentTarget.ended) return;
+        if (phase === 'test') setAudioStatus('stopped');
+      }}
+      onEnded={() => setAudioStatus('finished')}
+    />
+  ) : null;
+
+  if (phase === 'loading') {
     return (
-      <div
-        className={`h-[100dvh] w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}
-      >
+      <div className={`h-dvh w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}>
         <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
-        <p className={`text-sm font-medium ${theme.mutedText}`}>
-          Loading IELTS Listening Test...
-        </p>
+        <p className={`text-sm font-medium ${theme.mutedText}`}>Loading IELTS Listening Test...</p>
       </div>
     );
   }
 
-  if (errorMsg || !content) {
+  if (phase === 'error' || !content) {
     return (
-      <div
-        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
-      >
+      <div className={`h-dvh w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}>
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
           <h2 className="text-lg font-bold">Failed to Load Exam</h2>
-          <p className={`text-sm ${theme.mutedText}`}>
-            {errorMsg || 'Test content could not be retrieved.'}
-          </p>
+          <p className={`text-sm ${theme.mutedText}`}>{errorMsg || 'Test content could not be retrieved.'}</p>
           <button
             type="button"
             onClick={() => router.push('/tests')}
@@ -377,14 +382,38 @@ function ListeningExamContent() {
     );
   }
 
-  const sections = content.sections || [];
+  if (phase === 'conflict') {
+    return <ExamSessionConflict onDiscard={() => setPhase('intro')} />;
+  }
+
   const currentSection = sections[activeSectionIdx] || sections[0];
   const currentRange = footerSections[activeSectionIdx];
+  const playingPart = playingPartIdx >= 0 ? sections[playingPartIdx] : undefined;
 
+  // The intro and the test share this wrapper so the <audio> element (and the
+  // recording it is playing) survives the switch from one to the other.
   return (
-    <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
+    <div className={`h-dvh overflow-hidden flex flex-col ${phase === 'test' ? 'select-none' : ''} ${theme.shell}`}>
       <MobileExamWarning moduleName="Listening" variant="inspera" />
-
+      {audioElement}
+      {phase === 'intro' ? (
+        <ListeningIntro
+          theme={theme}
+          testTitle={testTitle}
+          partCount={sections.length}
+          questionCount={totalQuestions}
+          duration={duration}
+          hasAudio={Boolean(audioUrl)}
+          audioReady={audioReady}
+          audioError={audioError}
+          bufferProgress={bufferProgress}
+          volume={volume}
+          onVolumeChange={handleVolumeChange}
+          onStart={handleStart}
+          onBack={() => router.push('/tests')}
+        />
+      ) : (
+        <>
       <InsperaHeader
         testTitle={testTitle}
         totalQuestions={totalQuestions}
@@ -392,14 +421,34 @@ function ListeningExamContent() {
         onNavigate={handleNavigate}
       />
 
-      {/* Clinical Inspera Audio Bar */}
-      <ListeningAudioBar audioUrl={audioUrl} theme={theme} />
+      <ListeningAudioBar
+        audioRef={audioRef}
+        duration={duration}
+        theme={theme}
+        volume={volume}
+        onVolumeChange={handleVolumeChange}
+        playingPartLabel={playingPart ? `Part ${playingPart.sectionNumber}` : null}
+        status={audioStatus}
+        onResume={() => void playFromLivePosition()}
+        resumeDisabled={!audioReady || duration <= 0}
+      />
 
-      {/* Part 1–4 Switcher Sub-Bar (Synced with Bottom Palette) */}
+      {audioStatus === 'finished' && (
+        <div className={`px-3 sm:px-5 py-2 text-sm font-medium flex items-center gap-2 shrink-0 ${theme.noticeBanner}`} role="status">
+          <Clock className="w-4 h-4 shrink-0" />
+          The recording has finished. You have 2 minutes to check your answers.
+        </div>
+      )}
+      {audioStatus === 'stopped' && (
+        <div className={`px-3 sm:px-5 py-2 text-sm font-medium shrink-0 ${theme.noticeBanner}`} role="status">
+          The recording stopped (for example, the page was reloaded). The test kept running: select Continue
+          recording to rejoin it at the current point.
+        </div>
+      )}
+
+      {/* Part switcher */}
       {sections.length > 0 && (
-        <div
-          className={`px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto overscroll-x-contain shrink-0 ${theme.subbar}`}
-        >
+        <div className={`px-3 sm:px-5 py-2 flex items-center justify-between gap-2 overflow-x-auto overscroll-x-contain shrink-0 ${theme.subbar}`}>
           <div className="flex items-center gap-1.5">
             {sections.map((sec, idx) => {
               const range = footerSections[idx];
@@ -413,52 +462,50 @@ function ListeningExamContent() {
                     isSelected ? theme.activeTab : theme.idleTab
                   }`}
                 >
-                  {sec.title || `Part ${sec.sectionNumber}`}
+                  Part {sec.sectionNumber}
                   {range ? ` (Q${range.start}–${range.end})` : ''}
+                  {idx === playingPartIdx && audioStatus === 'playing' ? ' •' : ''}
                 </button>
               );
             })}
           </div>
-          {currentRange && (
-            <span className={`hidden sm:inline text-xs tabular-nums ${theme.mutedText}`}>
-              Showing Questions {currentRange.start}–{currentRange.end}
-            </span>
+          {playingPart && playingPartIdx !== activeSectionIdx && audioStatus === 'playing' && (
+            <button
+              type="button"
+              onClick={() => handleSelectPart(playingPartIdx)}
+              className={`text-xs font-semibold hover:underline whitespace-nowrap cursor-pointer ${theme.accentText}`}
+            >
+              Go to Part {playingPart.sectionNumber} (now playing)
+            </button>
           )}
         </div>
       )}
 
-      {/* Active Part Questions Surface */}
       <main className={`flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-6 md:p-8 ${theme.paneSecondary}`}>
         {currentSection ? (
-          <div className="max-w-3xl mx-auto space-y-5 pb-10">
+          <div className="max-w-3xl mx-auto space-y-7 pb-10">
             <div className={`p-4 rounded-[4px] ${theme.card}`}>
-              <div className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${theme.accentText}`}>
-                Listening {currentSection.title || `Part ${currentSection.sectionNumber}`}
-              </div>
               <h2 className={`font-bold ${sizeTokens.heading}`}>
-                {currentSection.title || `Part ${currentSection.sectionNumber}`}
-                {currentRange ? ` — Questions ${currentRange.start} to ${currentRange.end}` : ''}
+                Part {currentSection.sectionNumber}
+                {currentRange ? ` — Questions ${currentRange.start}–${currentRange.end}` : ''}
               </h2>
+              {currentSection.title && <p className={`mt-1 ${theme.mutedText}`}>{currentSection.title}</p>}
               {currentSection.passageHtml && (
                 <div
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizePassageHtml(currentSection.passageHtml),
-                  }}
+                  dangerouslySetInnerHTML={{ __html: sanitizePassageHtml(currentSection.passageHtml) }}
                   className={`mt-2 pt-2 border-t ${theme.border} ${sizeTokens.passage}`}
                 />
               )}
             </div>
 
-            <div className="space-y-3">
-              {currentSection.questions.map((q) => (
-                <QuestionRenderer
-                  key={q.questionNumber}
-                  question={q}
-                  questionNumber={q.questionNumber}
-                  isActive={currentQuestion === q.questionNumber}
-                />
-              ))}
-            </div>
+            {currentSection.groups.map((group) => (
+              <QuestionGroupView
+                key={`${group.firstQuestion}-${group.lastQuestion}`}
+                group={group}
+                currentQuestion={currentQuestion}
+                onFocusQuestion={setCurrentQuestion}
+              />
+            ))}
 
             {sections.length > 1 && (
               <div className="flex items-center justify-between pt-2">
@@ -492,6 +539,8 @@ function ListeningExamContent() {
         currentQuestion={currentQuestion}
         onNavigate={handleNavigate}
       />
+        </>
+      )}
     </div>
   );
 }

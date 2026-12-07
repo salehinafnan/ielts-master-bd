@@ -2,15 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
-  checkObjectiveAnswer,
-  calculateAcademicReadingBand,
-  calculateListeningBand,
+  calculateObjectiveBand,
   clampObjectiveRawScore,
   generateWeaknessBreakdown,
 } from '@/lib/ielts-scoring';
-import { QuestionCategory, QuestionItem, ReadingListeningTestContent } from '@/lib/types';
 import { isSubscriptionActive } from '@/lib/utils';
-import { isAnswerKeyTrusted } from '@/lib/test-content';
+import { getExamQuestions, isAnswerKeyTrusted, normalizeTestContent } from '@/lib/test-content';
+import { markTestAnswers } from '@/lib/test-marking';
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -177,92 +175,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let questions: QuestionItem[] = [];
-    const content = test.content_json as
-      | ReadingListeningTestContent
-      | { questions?: QuestionItem[] }
-      | QuestionItem[]
-      | null;
+    // Content holds the questions and answers; an answer-key-only upload
+    // (Cambridge Companion) is read from answer_key_json instead.
+    const exam = normalizeTestContent(test.content_json, {
+      moduleType: resolvedModule,
+      answerKey: test.answer_key_json,
+    });
 
-    if (
-      content &&
-      !Array.isArray(content) &&
-      'sections' in content &&
-      Array.isArray(content.sections)
-    ) {
-      questions = content.sections.flatMap((s) => s.questions || []);
-    } else if (
-      content &&
-      !Array.isArray(content) &&
-      'questions' in content &&
-      Array.isArray(content.questions)
-    ) {
-      questions = content.questions;
-    } else if (Array.isArray(content)) {
-      questions = content;
-    }
-
-    if (
-      questions.length === 0 &&
-      test.answer_key_json &&
-      typeof test.answer_key_json === 'object'
-    ) {
-      questions = Object.entries(test.answer_key_json as Record<string, unknown>).map(
-        ([qNumStr, val]) => {
-          const qNum = parseInt(qNumStr, 10);
-          if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
-            const obj = val as {
-              category?: QuestionCategory;
-              promptText?: string;
-              options?: string[];
-              correctAnswers?: unknown;
-              explanation?: string;
-            };
-            return {
-              questionNumber: qNum,
-              category: obj.category || 'FILL_BLANKS',
-              promptText: obj.promptText || `Question ${qNum}`,
-              options: obj.options,
-              correctAnswers: Array.isArray(obj.correctAnswers)
-                ? obj.correctAnswers.map(String)
-                : [String(obj.correctAnswers || '')],
-              explanation: obj.explanation || '',
-            };
-          }
-          return {
-            questionNumber: qNum,
-            category: 'FILL_BLANKS',
-            promptText: `Question ${qNum}`,
-            correctAnswers: Array.isArray(val) ? val.map(String) : [String(val)],
-            explanation: '',
-          };
-        }
-      );
-    }
-
-    if (questions.length === 0) {
+    if (getExamQuestions(exam).length === 0) {
       return NextResponse.json(
         { error: 'No question data or answer key found for this test.' },
         { status: 422 }
       );
     }
 
-    let rawScore = 0;
-    for (const q of questions) {
-      const uAns = userAnswers[q.questionNumber];
-      if (uAns && checkObjectiveAnswer(uAns, q.correctAnswers, q.category)) {
-        rawScore += 1;
-      }
-    }
+    const marking = markTestAnswers(exam, userAnswers);
+    const normalizedRaw = clampObjectiveRawScore(marking.rawScore);
+    const bandScore = calculateObjectiveBand(resolvedModule, normalizedRaw, exam.readingVariant);
 
-    const normalizedRaw = clampObjectiveRawScore(rawScore);
-
-    const bandScore =
-      resolvedModule === 'listening'
-        ? calculateListeningBand(normalizedRaw)
-        : calculateAcademicReadingBand(normalizedRaw);
-
-    const weaknessBreakdown = generateWeaknessBreakdown(questions, userAnswers);
+    const weaknessBreakdown = generateWeaknessBreakdown(
+      marking.questions,
+      userAnswers,
+      (q) => marking.correct[q.questionNumber] === true
+    );
 
     const { data: attempt, error: insertError } = await supabase
       .from('test_attempts')

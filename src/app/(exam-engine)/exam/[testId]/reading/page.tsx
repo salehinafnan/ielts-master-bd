@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useCallback, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ReadingListeningTestContent, QuestionItem } from '@/lib/types';
+import type { ExamContent } from '@/lib/test-content';
 import {
   useExamStore,
   ensureExamStoreRehydrated,
@@ -10,24 +10,39 @@ import {
   ExamTextSize,
 } from '@/store/useExamStore';
 import { InsperaHeader } from '@/components/exam/InsperaHeader';
-import { InsperaFooter } from '@/components/exam/InsperaFooter';
+import { InsperaFooter, type SectionRange } from '@/components/exam/InsperaFooter';
 import { HighlightableText } from '@/components/exam/HighlightableText';
-import { QuestionRenderer } from '@/components/exam/QuestionRenderer';
+import { QuestionGroupView } from '@/components/exam/questions/QuestionGroupView';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { SplitPaneLayout } from '@/components/exam/SplitPaneLayout';
+import { ExamSessionConflict } from '@/components/exam/ExamSessionConflict';
 import { INSPERA_CONTRAST_THEMES, INSPERA_TEXT_SIZES } from '@/components/exam/inspera-theme';
 import { appToast } from '@/components/ui/toast';
 import { Loader2, AlertCircle, BookOpen, HelpCircle, Highlighter } from 'lucide-react';
+
+const READING_SECONDS = 3600;
+
+/** Scroll to a question and put the cursor in it if it's a typed gap. */
+function revealQuestion(questionNumber: number) {
+  setTimeout(() => {
+    const elem = document.getElementById(`question-${questionNumber}`);
+    if (!elem) return;
+    elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (elem instanceof HTMLInputElement) elem.focus({ preventScroll: true });
+  }, 60);
+}
 
 function ReadingExamContent() {
   const params = useParams();
   const router = useRouter();
   const testId = params?.testId as string;
+  const examKey = `${testId}:reading`;
 
-  const [content, setContent] = useState<ReadingListeningTestContent | null>(null);
+  const [content, setContent] = useState<ExamContent | null>(null);
   const [testTitle, setTestTitle] = useState<string>('IELTS Academic Reading');
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [hasConflict, setHasConflict] = useState<boolean>(false);
   const [currentQuestion, setCurrentQuestion] = useState<number>(1);
   const [activeSectionIdx, setActiveSectionIdx] = useState<number>(0);
   const [mobileViewPane, setMobileViewPane] = useState<'passage' | 'questions'>('passage');
@@ -66,14 +81,16 @@ function ReadingExamContent() {
         }
 
         if (data.module_type && data.module_type !== 'reading') {
-          throw new Error('The requested mock test is not an Academic Reading exam.');
+          throw new Error('The requested mock test is not a Reading exam.');
         }
 
         if (isMounted) {
           setTestTitle(data.title);
-          const parsedContent = data.content_json as ReadingListeningTestContent;
-          setContent(parsedContent);
-          if (initExam(`${testId}:reading`, 3600) === 'expired') {
+          setContent(data.content_json as ExamContent);
+          const result = initExam(`${testId}:reading`, READING_SECONDS);
+          if (result === 'conflict') {
+            setHasConflict(true);
+          } else if (result === 'expired') {
             appToast.info(
               'Time ran out while you were away',
               'Your saved answers are being submitted now.'
@@ -98,66 +115,57 @@ function ReadingExamContent() {
     };
   }, [testId, initExam, router]);
 
-  const allQuestions = useMemo<QuestionItem[]>(() => {
-    if (!content?.sections) return [];
-    return content.sections.flatMap((s) => s.questions || []);
-  }, [content]);
+  const sections = useMemo(() => content?.sections ?? [], [content]);
 
-  const totalQuestions = useMemo(() => {
-    if (allQuestions.length === 0) return 40;
-    return Math.max(...allQuestions.map((q) => q.questionNumber), 40);
-  }, [allQuestions]);
-
-  const footerSections = useMemo(() => {
-    if (!content?.sections || content.sections.length === 0) {
-      return [{ start: 1, end: 40, label: 'Passage 1' }];
+  const footerSections = useMemo<SectionRange[]>(() => {
+    if (sections.length === 0) {
+      return [{ start: 1, end: 40, label: 'Part 1' }];
     }
-    return content.sections.map((sec, idx) => {
-      const qNums = sec.questions.map((q) => q.questionNumber);
-      const start = qNums.length > 0 ? Math.min(...qNums) : idx * 13 + 1;
-      const end = qNums.length > 0 ? Math.max(...qNums) : (idx + 1) * 13;
+    return sections.map((sec, idx) => {
+      const firsts = sec.groups.map((g) => g.firstQuestion);
+      const lasts = sec.groups.map((g) => g.lastQuestion);
       return {
-        start,
-        end,
-        label: sec.title || `Passage ${sec.sectionNumber}`,
+        start: firsts.length > 0 ? Math.min(...firsts) : idx * 13 + 1,
+        end: lasts.length > 0 ? Math.max(...lasts) : (idx + 1) * 13,
+        label: `Part ${sec.sectionNumber}`,
       };
     });
-  }, [content]);
+  }, [sections]);
+
+  const totalQuestions = useMemo(
+    () => Math.max(40, ...footerSections.map((s) => s.end)),
+    [footerSections]
+  );
+
+  const sectionIndexFor = useCallback(
+    (qNum: number) => footerSections.findIndex((r) => qNum >= r.start && qNum <= r.end),
+    [footerSections]
+  );
+
+  // Each passage starts at the top of both panes.
+  useEffect(() => {
+    document.getElementById('reading-passage-top')?.scrollIntoView({ block: 'start' });
+    document.getElementById('reading-questions-top')?.scrollIntoView({ block: 'start' });
+  }, [activeSectionIdx]);
 
   const handleNavigate = useCallback(
     (qNum: number) => {
       setCurrentQuestion(qNum);
       setMobileViewPane('questions');
-
-      if (content?.sections) {
-        const secIdx = content.sections.findIndex((sec) =>
-          sec.questions.some((q) => q.questionNumber === qNum)
-        );
-        if (secIdx !== -1 && secIdx !== activeSectionIdx) {
-          setActiveSectionIdx(secIdx);
-        }
-      }
-
-      setTimeout(() => {
-        const elem = document.getElementById(`question-${qNum}`);
-        if (elem) {
-          elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 60);
+      const secIdx = sectionIndexFor(qNum);
+      if (secIdx !== -1) setActiveSectionIdx(secIdx);
+      revealQuestion(qNum);
     },
-    [content, activeSectionIdx]
+    [sectionIndexFor]
   );
 
   const handleSelectSection = useCallback(
     (secIdx: number) => {
       setActiveSectionIdx(secIdx);
-      const sec = content?.sections?.[secIdx];
-      const firstQ = sec?.questions?.[0]?.questionNumber;
-      if (firstQ) {
-        setCurrentQuestion(firstQ);
-      }
+      const first = footerSections[secIdx]?.start;
+      if (first) setCurrentQuestion(first);
     },
-    [content]
+    [footerSections]
   );
 
   const handleSubmit = useCallback(async () => {
@@ -193,22 +201,16 @@ function ReadingExamContent() {
 
   if (loading) {
     return (
-      <div
-        className={`h-[100dvh] w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}
-      >
+      <div className={`h-dvh w-full flex flex-col items-center justify-center gap-3 ${theme.shell}`}>
         <Loader2 className={`w-8 h-8 animate-spin ${theme.accentText}`} />
-        <p className={`text-sm font-medium ${theme.mutedText}`}>
-          Loading IELTS Reading Test...
-        </p>
+        <p className={`text-sm font-medium ${theme.mutedText}`}>Loading IELTS Reading Test...</p>
       </div>
     );
   }
 
   if (errorMsg || !content) {
     return (
-      <div
-        className={`h-[100dvh] w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}
-      >
+      <div className={`h-dvh w-full flex flex-col items-center justify-center p-6 ${theme.shell}`}>
         <div className={`max-w-md w-full p-6 rounded-[6px] text-center space-y-4 ${theme.modal}`}>
           <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
           <h2 className="text-lg font-bold">Failed to Load Exam</h2>
@@ -227,16 +229,30 @@ function ReadingExamContent() {
     );
   }
 
-  const currentSection = content.sections[activeSectionIdx] || content.sections[0];
+  if (hasConflict) {
+    return (
+      <ExamSessionConflict
+        onDiscard={() => {
+          initExam(examKey, READING_SECONDS, { force: true });
+          setHasConflict(false);
+        }}
+      />
+    );
+  }
+
+  const currentSection = sections[activeSectionIdx] || sections[0];
+  const currentRange = footerSections[activeSectionIdx];
+  const isGeneralTraining = content.readingVariant === 'general_training';
 
   const leftPaneContent = (
     <div className="p-4 sm:p-6 flex flex-col flex-1">
-      {content.sections.length > 1 && (
+      <span id="reading-passage-top" />
+      {sections.length > 1 && (
         <div
           className={`hidden lg:flex items-center justify-between gap-2 border-b pb-3 mb-4 shrink-0 flex-wrap ${theme.border}`}
         >
           <div className="flex items-center gap-1.5 flex-wrap">
-            {content.sections.map((sec, idx) => {
+            {sections.map((sec, idx) => {
               const range = footerSections[idx];
               return (
                 <button
@@ -247,8 +263,7 @@ function ReadingExamContent() {
                     activeSectionIdx === idx ? theme.activeTab : theme.idleTab
                   }`}
                 >
-                  {sec.title || `Passage ${sec.sectionNumber}`}{' '}
-                  {range ? `(Q${range.start}–${range.end})` : ''}
+                  Part {sec.sectionNumber} {range ? `(Q${range.start}–${range.end})` : ''}
                 </button>
               );
             })}
@@ -260,70 +275,46 @@ function ReadingExamContent() {
         </div>
       )}
 
-      <div className="flex-1">
-        <div className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${theme.accentText}`}>
-          Reading Passage {currentSection.sectionNumber}
+      {currentSection && (
+        <div className="flex-1">
+          <div className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${theme.accentText}`}>
+            {isGeneralTraining ? `Section ${currentSection.sectionNumber}` : `Reading Passage ${currentSection.sectionNumber}`}
+          </div>
+          <h2 className={`font-bold mb-4 ${sizeTokens.heading}`}>
+            {currentSection.title || `Reading Passage ${currentSection.sectionNumber}`}
+          </h2>
+          <HighlightableText
+            paragraphId={`passage-${testId}-${currentSection.sectionNumber}`}
+            html={
+              currentSection.passageHtml ||
+              '<p class="italic opacity-70">No passage text provided for this section.</p>'
+            }
+          />
         </div>
-        <h2 className={`font-bold mb-4 ${sizeTokens.heading}`}>
-          {currentSection.title || `Reading Passage ${currentSection.sectionNumber}`}
-        </h2>
-        <HighlightableText
-          paragraphId={`passage-${testId}-${currentSection.sectionNumber}`}
-          html={
-            currentSection.passageHtml ||
-            '<p class="italic opacity-70">No passage text provided for this section.</p>'
-          }
-        />
-      </div>
+      )}
     </div>
   );
 
+  // Like the real test, the question pane shows only the current passage's questions.
   const rightPaneContent = (
-    <div className="p-4 sm:p-6 space-y-6 pb-8">
-      {content.sections.map((sec, secIdx) => {
-        const isCurrent = secIdx === activeSectionIdx;
-        const range = footerSections[secIdx];
-        return (
-          <div key={sec.sectionNumber} className="space-y-3.5">
-            <div
-              className={`sticky top-0 z-10 py-2 backdrop-blur-xs flex items-center justify-between gap-2 ${theme.stickyHeader}`}
-            >
-              <h3 className={`text-xs sm:text-sm font-bold uppercase tracking-wider ${theme.mutedText}`}>
-                {sec.title || `Part ${sec.sectionNumber}`}
-                {range ? ` · Questions ${range.start}–${range.end}` : ''}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSectionIdx(secIdx);
-                  setMobileViewPane('passage');
-                }}
-                className={`text-xs font-semibold hover:underline cursor-pointer ${theme.accentText} ${
-                  isCurrent ? 'lg:hidden' : ''
-                }`}
-              >
-                View Passage
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {sec.questions.map((q) => (
-                <QuestionRenderer
-                  key={q.questionNumber}
-                  question={q}
-                  questionNumber={q.questionNumber}
-                  isActive={currentQuestion === q.questionNumber}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+    <div className="p-4 sm:p-6 space-y-7 pb-10">
+      <span id="reading-questions-top" />
+      {currentSection?.groups.map((group) => (
+        <QuestionGroupView
+          key={`${group.firstQuestion}-${group.lastQuestion}`}
+          group={group}
+          currentQuestion={currentQuestion}
+          onFocusQuestion={setCurrentQuestion}
+        />
+      ))}
+      {currentSection && currentSection.groups.length === 0 && (
+        <p className={`text-sm italic ${theme.mutedText}`}>This passage has no questions.</p>
+      )}
     </div>
   );
 
   return (
-    <div className={`h-[100dvh] overflow-hidden flex flex-col select-none ${theme.shell}`}>
+    <div className={`h-dvh overflow-hidden flex flex-col select-none ${theme.shell}`}>
       <MobileExamWarning moduleName="Academic Reading" variant="inspera" />
 
       <InsperaHeader
@@ -333,11 +324,23 @@ function ReadingExamContent() {
         onNavigate={handleNavigate}
       />
 
+      {/* Part instructions, as shown at the top of each part in the real test */}
+      {currentSection && currentRange && (
+        <div className={`px-3 sm:px-5 py-2 shrink-0 ${theme.subbar}`}>
+          <p className={sizeTokens.question}>
+            <span className="font-bold">Part {currentSection.sectionNumber}</span>
+            <span className={`ml-2 ${theme.mutedText}`}>
+              Read the text and answer questions {currentRange.start}–{currentRange.end}.
+            </span>
+          </p>
+        </div>
+      )}
+
       {/* Mobile / Tablet Pane Switcher & Passage Tabs */}
       <div className={`lg:hidden px-3 py-2 flex flex-col gap-2 shrink-0 ${theme.subbar}`}>
-        {content.sections.length > 1 && (
+        {sections.length > 1 && (
           <div className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5">
-            {content.sections.map((sec, idx) => (
+            {sections.map((sec, idx) => (
               <button
                 key={sec.sectionNumber}
                 type="button"
@@ -346,7 +349,7 @@ function ReadingExamContent() {
                   activeSectionIdx === idx ? theme.activeTab : theme.idleTab
                 }`}
               >
-                {sec.title || `Passage ${sec.sectionNumber}`}
+                Part {sec.sectionNumber}
               </button>
             ))}
           </div>
@@ -371,7 +374,9 @@ function ReadingExamContent() {
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>Questions (1–{totalQuestions})</span>
+            <span>
+              Questions {currentRange ? `${currentRange.start}–${currentRange.end}` : ''}
+            </span>
           </button>
         </div>
       </div>

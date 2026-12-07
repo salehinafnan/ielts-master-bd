@@ -13,6 +13,7 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import { appToast } from '@/components/ui/toast';
+import { validateTestUpload } from '@/lib/test-validation';
 import {
   CreditCard,
   FileUp,
@@ -54,20 +55,44 @@ interface RawPaymentRow {
     | null;
 }
 
+// A small example of the grouped format: one passage with True/False/Not
+// Given statements and a notes-completion task whose gaps are {{n}}.
 const SAMPLE_CONTENT_JSON = JSON.stringify(
   {
     sections: [
       {
         sectionNumber: 1,
-        title: 'Section 1: Academic Reading Passage 1',
-        passageHtml: '<p>The history of civil engineering dates back thousands of years...</p>',
-        questions: [
+        title: 'The Story of Civil Engineering',
+        passageHtml:
+          '<p>The history of civil engineering dates back thousands of years. The Romans built aqueducts that carried water over long distances...</p>',
+        questionGroups: [
           {
-            questionNumber: 1,
             category: 'TFNG',
-            promptText: 'Civil engineering began during the industrial revolution.',
-            correctAnswers: ['FALSE', 'F'],
-            explanation: 'The passage explicitly states that civil engineering dates back thousands of years.',
+            questions: [
+              {
+                questionNumber: 1,
+                promptText: 'Civil engineering began during the Industrial Revolution.',
+                correctAnswers: ['FALSE'],
+                explanation: 'Paragraph 1: civil engineering "dates back thousands of years".',
+              },
+            ],
+          },
+          {
+            category: 'NOTE_COMPLETION',
+            wordLimit: { words: 1, number: true },
+            layout: {
+              kind: 'notes',
+              title: 'Roman engineering',
+              lines: [{ text: 'built {{2}} to carry water over long distances', indent: 1 }],
+            },
+            questions: [
+              {
+                questionNumber: 2,
+                promptText: '',
+                correctAnswers: ['aqueducts'],
+                explanation: 'Paragraph 1: "The Romans built aqueducts that carried water".',
+              },
+            ],
           },
         ],
       },
@@ -189,9 +214,12 @@ export function AdminClient({
   const [audioUrl, setAudioUrl] = useState('');
   const [contentJson, setContentJson] = useState('');
   const [answerKeyJson, setAnswerKeyJson] = useState('');
+  const [readingVariant, setReadingVariant] = useState<'academic' | 'general_training'>('academic');
   const [jsonValidationResult, setJsonValidationResult] = useState<{
     valid: boolean;
     message: string;
+    errors?: string[];
+    warnings?: string[];
   } | null>(null);
   const [uploadingTest, setUploadingTest] = useState(false);
 
@@ -269,30 +297,52 @@ export function AdminClient({
       return;
     }
 
+    let parsedContent: unknown;
+    let parsedKey: unknown = null;
     try {
-      const parsedContent: unknown = JSON.parse(contentJson);
+      parsedContent = JSON.parse(contentJson);
       if (typeof parsedContent !== 'object' || parsedContent === null) {
         throw new Error('Content JSON must be an object or array.');
       }
-
       if (answerKeyJson.trim()) {
-        const parsedKey: unknown = JSON.parse(answerKeyJson);
+        parsedKey = JSON.parse(answerKeyJson);
         if (typeof parsedKey !== 'object' || parsedKey === null) {
           throw new Error('Answer Key JSON must be a valid JSON object.');
         }
       }
-
-      setJsonValidationResult({
-        valid: true,
-        message: 'JSON structure is valid and ready to upload.',
-      });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Invalid JSON format.';
-      setJsonValidationResult({
-        valid: false,
-        message: `JSON Syntax Error: ${message}`,
-      });
+      setJsonValidationResult({ valid: false, message: `JSON Syntax Error: ${message}` });
+      return;
     }
+
+    if (moduleType !== 'reading' && moduleType !== 'listening') {
+      setJsonValidationResult({ valid: true, message: 'JSON is valid.' });
+      return;
+    }
+
+    // The same checks the server runs on upload.
+    const report = validateTestUpload({
+      moduleType,
+      testCategory,
+      content: Array.isArray(parsedContent)
+        ? parsedContent
+        : { ...(parsedContent as Record<string, unknown>), readingVariant },
+      answerKey: parsedKey,
+      audioUrl: moduleType === 'listening' ? audioUrl.trim() || null : undefined,
+    });
+    const summary = `${report.summary.questionCount} questions in ${report.summary.sectionCount} section${
+      report.summary.sectionCount === 1 ? '' : 's'
+    }${report.summary.passageWords.length ? ` · passage words ${report.summary.passageWords.join(' / ')}` : ''}.`;
+    setJsonValidationResult({
+      valid: report.errors.length === 0,
+      message:
+        report.errors.length === 0
+          ? `Ready to upload: ${summary}`
+          : `${report.errors.length} problem${report.errors.length === 1 ? '' : 's'} to fix: ${summary}`,
+      errors: report.errors,
+      warnings: report.warnings,
+    });
   };
 
   const handleUploadTest = async (e: React.FormEvent) => {
@@ -338,21 +388,39 @@ export function AdminClient({
           content_json: parsedContent,
           answer_key_json: parsedAnswerKey,
           answer_key_verified: testCategory === 'cambridge_companion' && answerKeyVerified,
+          reading_variant: moduleType === 'reading' ? readingVariant : undefined,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to upload test');
+      if (!res.ok) {
+        if (Array.isArray(data.errors)) {
+          setJsonValidationResult({
+            valid: false,
+            message: data.error || 'The test has problems to fix.',
+            errors: data.errors,
+            warnings: Array.isArray(data.warnings) ? data.warnings : [],
+          });
+        }
+        throw new Error(data.error || 'Failed to upload test');
+      }
 
       appToast.success(
         'Test uploaded successfully',
         data?.id ? `Test ID: ${data.id}` : 'The test is now live in the database.'
       );
+      if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+        appToast.warning(
+          `Uploaded with ${data.warnings.length} warning${data.warnings.length === 1 ? '' : 's'}`,
+          'Select "Check content" before the next upload to see them.'
+        );
+      }
       setTestTitle('');
       setContentJson('');
       setAnswerKeyJson('');
       setAudioUrl('');
       setAnswerKeyVerified(false);
+      setReadingVariant('academic');
       setJsonValidationResult(null);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to upload test.';
@@ -714,18 +782,48 @@ export function AdminClient({
                 </div>
 
                 <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <label className="block text-xs font-medium text-foreground">
-                      Audio URL (Optional, for Listening)
-                    </label>
-                    <input
-                      type="url"
-                      placeholder="https://r2.yourdomain.com/audio/mock1.mp3"
-                      value={audioUrl}
-                      onChange={(e) => setAudioUrl(e.target.value)}
-                      className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                  </div>
+                  {moduleType === 'reading' ? (
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <label className="block text-xs font-medium text-foreground">
+                        Reading Type
+                      </label>
+                      <Select
+                        value={readingVariant}
+                        onValueChange={(value) => {
+                          if (value) setReadingVariant(value as 'academic' | 'general_training');
+                        }}
+                      >
+                        <SelectTrigger className="w-full">
+                          {readingVariant === 'general_training'
+                            ? 'General Training (GT band table)'
+                            : 'Academic (Academic band table)'}
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="academic">Academic (Academic band table)</SelectItem>
+                          <SelectItem value="general_training">General Training (GT band table)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <label className="block text-xs font-medium text-foreground">
+                        Audio URL {moduleType === 'listening' ? '(required for Listening mocks)' : '(Listening only)'}
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="https://r2.yourdomain.com/audio/mock1.mp3"
+                        value={audioUrl}
+                        onChange={(e) => setAudioUrl(e.target.value)}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      {moduleType === 'listening' && (
+                        <p className="text-[11px] text-muted-foreground">
+                          The host must allow downloads from this site (CORS) so the recording can load
+                          fully before the test starts.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="sm:pt-5">
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
@@ -776,9 +874,11 @@ export function AdminClient({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-foreground">
-                      answer_key_json (Optional Objective Answer Key)
+                      answer_key_json (Cambridge Companion key-only uploads)
                     </label>
-                    <span className="font-mono text-[11px] text-muted-foreground">Optional</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Leave empty for mocks: answers go in content_json
+                    </span>
                   </div>
                   <textarea
                     rows={5}
@@ -797,20 +897,41 @@ export function AdminClient({
                         : 'border-destructive/30 bg-destructive/5'
                     }
                   >
-                    <CardContent className="flex items-center gap-2 p-3 text-xs">
-                      {jsonValidationResult.valid ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+                    <CardContent className="space-y-2 p-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        {jsonValidationResult.valid ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+                        )}
+                        <span className="font-medium text-foreground">{jsonValidationResult.message}</span>
+                      </div>
+                      {jsonValidationResult.errors && jsonValidationResult.errors.length > 0 && (
+                        <ul className="list-disc space-y-1 pl-6 text-destructive">
+                          {jsonValidationResult.errors.map((err, idx) => (
+                            <li key={idx}>{err}</li>
+                          ))}
+                        </ul>
                       )}
-                      <span className="text-foreground">{jsonValidationResult.message}</span>
+                      {jsonValidationResult.warnings && jsonValidationResult.warnings.length > 0 && (
+                        <div>
+                          <p className="font-medium text-amber-700 dark:text-amber-400">
+                            Warnings (upload allowed, but the test is less like the real exam):
+                          </p>
+                          <ul className="mt-1 list-disc space-y-1 pl-6 text-muted-foreground">
+                            {jsonValidationResult.warnings.map((warn, idx) => (
+                              <li key={idx}>{warn}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 )}
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button type="button" variant="outline" onClick={handleValidateJson}>
-                    Validate JSON
+                    Check content
                   </Button>
                   <Button
                     type="submit"

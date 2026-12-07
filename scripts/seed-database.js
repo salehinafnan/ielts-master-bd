@@ -24,14 +24,15 @@ async function runSeed() {
     jsonBlocks.push(match[1].trim());
   }
 
-  if (jsonBlocks.length !== 3) {
-    console.error(`Expected 3 JSON blocks in seed_mock_tests.sql, found ${jsonBlocks.length}`);
+  // Reading content, then Writing content. Reading answers live inside the
+  // content, so there is no separate answer key block.
+  if (jsonBlocks.length !== 2) {
+    console.error(`Expected 2 JSON blocks in seed_mock_tests.sql, found ${jsonBlocks.length}`);
     process.exit(1);
   }
 
   const readingContent = JSON.parse(jsonBlocks[0]);
-  const readingAnswerKey = JSON.parse(jsonBlocks[1]);
-  const writingContent = JSON.parse(jsonBlocks[2]);
+  const writingContent = JSON.parse(jsonBlocks[1]);
 
   const tests = [
     {
@@ -41,7 +42,7 @@ async function runSeed() {
       module_type: 'reading',
       is_premium: false,
       content_json: readingContent,
-      answer_key_json: readingAnswerKey
+      answer_key_json: null
     },
     {
       id: 'b2222222-2222-2222-2222-222222222222',

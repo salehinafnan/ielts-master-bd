@@ -2,16 +2,10 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import type {
-  QuestionItem,
-  AIWritingEvaluation,
-  AISpeakingEvaluation,
-} from '@/lib/types';
-import {
-  checkObjectiveAnswer,
-  getMinimumRawForObjectiveBand,
-  roundIeltsBand,
-} from '@/lib/ielts-scoring';
+import type { AIWritingEvaluation, AISpeakingEvaluation, ReadingVariant } from '@/lib/types';
+import { getMinimumRawForObjectiveBand, roundIeltsBand } from '@/lib/ielts-scoring';
+import { getQuestionTypeLabel, getQuestionTypeTip } from '@/lib/question-types';
+import type { ReviewItem } from '@/lib/test-marking';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -48,34 +42,24 @@ export interface AttemptRecord {
   ai_feedback_json: AIWritingEvaluation | AISpeakingEvaluation | null;
 }
 
-const CATEGORY_STUDY_TIPS: Record<string, string> = {
-  TFNG: 'Pay close attention to qualifiers like "mainly", "all", "some", and "always". If the passage neither confirms nor contradicts the statement, mark it NOT GIVEN rather than guessing.',
-  YNNG: 'Focus on understanding the writer\'s specific stance and perspective. Notice modal verbs such as "should", "might", and "claim" that indicate authorial opinion.',
-  MCQ_SINGLE: 'Eliminate distractor options that contain identical words from the text but alter the logical meaning. Always verify the remaining option against the main argument.',
-  MATCHING_HEADINGS: 'Skim the introductory and concluding sentences of each paragraph to identify the central topic before reading the list of headings. Avoid matching minor supporting examples.',
-  FILL_BLANKS: 'Check the grammatical requirement of the gap (noun, verb, adjective). Ensure you copy exact spellings from the text and adhere strictly to the word limit.',
-  SUMMARY_COMPLETION: 'Scan for synonyms and paraphrases of surrounding keywords in the summary. Verify that your completed sentence is grammatically sound and matches the passage meaning.',
-};
-
 export function ExamResultsClient({
   attempt,
   testTitle,
-  questions,
+  reviewItems,
+  readingVariant = 'academic',
   answerKeyWithdrawn = false,
 }: {
   attempt: AttemptRecord;
   testTitle: string | null;
-  questions: QuestionItem[];
+  /** Reading/Listening answer review, marked on the server. */
+  reviewItems: ReviewItem[];
+  readingVariant?: ReadingVariant;
   /** The key this attempt was graded against has been withdrawn as unverified. */
   answerKeyWithdrawn?: boolean;
 }) {
   const [filterMode, setFilterMode] = useState<'all' | 'incorrect' | 'correct'>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Record<number, boolean>>({});
 
-  const userAnswers: Record<number, string> = useMemo(
-    () => attempt.user_answers_json || {},
-    [attempt]
-  );
 
   const weaknessBreakdown = useMemo(
     () => attempt.weakness_breakdown_json || {},
@@ -104,7 +88,11 @@ export function ExamResultsClient({
   const nextObjBand = band < 9.0 ? Math.round(Math.min(9.0, band + 0.5) * 10) / 10 : null;
   const nextObjRaw =
     isObjective && nextObjBand !== null
-      ? getMinimumRawForObjectiveBand(attempt.module_type as 'reading' | 'listening', nextObjBand)
+      ? getMinimumRawForObjectiveBand(
+          attempt.module_type as 'reading' | 'listening',
+          nextObjBand,
+          readingVariant
+        )
       : null;
 
   let bandToneClass =
@@ -240,7 +228,7 @@ export function ExamResultsClient({
                   <span className="mt-1 font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight text-foreground print:text-black">
                     {attempt.raw_score}
                     <span className="text-sm font-normal text-muted-foreground">
-                      /{questions.length || 40}
+                      /{reviewItems.length || 40}
                     </span>
                   </span>
                   {nextObjBand !== null && nextObjRaw !== null && nextObjRaw > Number(attempt.raw_score) && (
@@ -496,17 +484,15 @@ export function ExamResultsClient({
                   className="space-y-2 rounded-lg border border-border bg-surface p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold uppercase text-foreground">
-                      {item.category}
+                    <span className="text-xs font-semibold text-foreground">
+                      {getQuestionTypeLabel(item.category)}
                     </span>
                     <Badge variant="destructive" className="font-mono tabular-nums">
                       {item.percentage}% accuracy
                     </Badge>
                   </div>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    {CATEGORY_STUDY_TIPS[item.category] ||
-                      item.recommendation ||
-                      'Practice dedicated question drills and review erroneous questions carefully.'}
+                    {getQuestionTypeTip(item.category)}
                   </p>
                 </div>
               ))}
@@ -515,7 +501,7 @@ export function ExamResultsClient({
         )}
 
         {/* FULL QUESTION REVIEW TABLE */}
-        {questions.length > 0 && (
+        {reviewItems.length > 0 && (
           <Card className="print:border-neutral-300 print:shadow-none">
             <CardHeader className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -537,7 +523,7 @@ export function ExamResultsClient({
                 >
                   <TabsList>
                     <TabsTrigger value="all" className="font-mono tabular-nums">
-                      All ({questions.length})
+                      All ({reviewItems.length})
                     </TabsTrigger>
                     <TabsTrigger value="incorrect">Incorrect</TabsTrigger>
                     <TabsTrigger value="correct">Correct</TabsTrigger>
@@ -547,17 +533,15 @@ export function ExamResultsClient({
             </CardHeader>
 
             <CardContent className="space-y-3 p-5 sm:p-6">
-              {questions
+              {reviewItems
                 .filter((q) => {
-                  const uAns = userAnswers[q.questionNumber] || '';
-                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers, q.category);
-                  if (filterMode === 'incorrect') return !isCorrect;
-                  if (filterMode === 'correct') return isCorrect;
+                  if (filterMode === 'incorrect') return !q.isCorrect;
+                  if (filterMode === 'correct') return q.isCorrect;
                   return true;
                 })
                 .map((q) => {
-                  const uAns = userAnswers[q.questionNumber] || '';
-                  const isCorrect = checkObjectiveAnswer(uAns, q.correctAnswers, q.category);
+                  const uAns = q.userAnswer;
+                  const isCorrect = q.isCorrect;
                   const isExpanded = Boolean(expandedQuestions[q.questionNumber]);
 
                   return (
@@ -579,11 +563,11 @@ export function ExamResultsClient({
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card font-mono tabular-nums text-xs font-semibold text-foreground">
                             {q.questionNumber}
                           </span>
-                          <Badge variant="outline" className="shrink-0 font-mono text-[10px] uppercase">
-                            {q.category}
+                          <Badge variant="outline" className="hidden shrink-0 text-[10px] sm:inline-flex">
+                            {getQuestionTypeLabel(q.category)}
                           </Badge>
                           <p className="truncate text-xs sm:text-sm text-foreground">
-                            {q.promptText}
+                            {q.prompt}
                           </p>
                         </div>
 
@@ -632,10 +616,24 @@ export function ExamResultsClient({
                                 Acceptable Answer(s)
                               </span>
                               <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                                {q.correctAnswers?.join(' OR ') || 'N/A'}
+                                {q.correctAnswerText || 'N/A'}
                               </span>
                             </div>
                           </div>
+
+                          {q.wordLimit && (
+                            <p
+                              className={
+                                q.overWordLimit
+                                  ? 'rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 leading-relaxed text-amber-800 dark:text-amber-300'
+                                  : 'leading-relaxed text-muted-foreground'
+                              }
+                            >
+                              {q.overWordLimit
+                                ? `Your answer has the right words but is longer than the limit (${q.wordLimit}), so it is marked wrong, as in the real test.`
+                                : `Word limit: ${q.wordLimit}.`}
+                            </p>
+                          )}
 
                           {q.explanation && (
                             <div className="rounded-lg border border-border bg-surface p-3">

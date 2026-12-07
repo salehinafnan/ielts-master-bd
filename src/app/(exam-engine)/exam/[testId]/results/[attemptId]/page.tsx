@@ -5,75 +5,12 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getServerUserAndProfile } from '@/lib/server-auth';
-import type {
-  QuestionCategory,
-  QuestionItem,
-  ReadingListeningTestContent,
-} from '@/lib/types';
+import type { ReadingVariant } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { ExamResultsClient, type AttemptRecord } from '@/components/exam/ExamResultsClient';
-import { isAnswerKeyTrusted } from '@/lib/test-content';
-
-interface AnswerKeyEntry {
-  category?: QuestionCategory;
-  promptText?: string;
-  options?: string[];
-  correctAnswers?: string[] | string;
-  explanation?: string;
-}
-
-function extractQuestionsForResults(
-  contentJson: unknown,
-  answerKeyJson: Record<string, AnswerKeyEntry | string> | null
-): QuestionItem[] {
-  const content = contentJson as
-    | ReadingListeningTestContent
-    | { questions?: QuestionItem[] }
-    | QuestionItem[]
-    | null;
-
-  if (content && typeof content === 'object' && !Array.isArray(content)) {
-    if ('sections' in content && Array.isArray(content.sections)) {
-      return content.sections.flatMap((s) => s.questions || []);
-    }
-    if ('questions' in content && Array.isArray(content.questions)) {
-      return content.questions;
-    }
-  }
-
-  if (Array.isArray(content)) {
-    return content;
-  }
-
-  if (answerKeyJson) {
-    return Object.entries(answerKeyJson).map(([k, v]) => {
-      const qNum = parseInt(k, 10);
-      if (typeof v === 'string') {
-        return {
-          questionNumber: qNum,
-          category: 'FILL_BLANKS' as QuestionCategory,
-          promptText: `Question ${qNum}`,
-          correctAnswers: [v],
-          explanation: '',
-        };
-      }
-      const entry = v || {};
-      return {
-        questionNumber: qNum,
-        category: (entry.category || 'FILL_BLANKS') as QuestionCategory,
-        promptText: entry.promptText || `Question ${qNum}`,
-        options: entry.options,
-        correctAnswers: Array.isArray(entry.correctAnswers)
-          ? entry.correctAnswers
-          : [String(entry.correctAnswers || '')],
-        explanation: entry.explanation || '',
-      };
-    });
-  }
-
-  return [];
-}
+import { isAnswerKeyTrusted, normalizeTestContent } from '@/lib/test-content';
+import { buildReviewItems, type ReviewItem } from '@/lib/test-marking';
 
 async function ExamResultsServer({
   params,
@@ -124,7 +61,8 @@ async function ExamResultsServer({
 
   const attempt = attemptData as AttemptRecord;
   let testTitle: string | null = null;
-  let questions: QuestionItem[] = [];
+  let reviewItems: ReviewItem[] = [];
+  let readingVariant: ReadingVariant = 'academic';
   let answerKeyWithdrawn = false;
 
   try {
@@ -138,10 +76,14 @@ async function ExamResultsServer({
     if (testData) {
       testTitle = testData.title ? String(testData.title) : null;
       answerKeyWithdrawn = !isAnswerKeyTrusted(testData);
-      questions = extractQuestionsForResults(
-        testData.content_json,
-        (testData.answer_key_json as Record<string, AnswerKeyEntry | string> | null) ?? null
-      );
+      if (attempt.module_type === 'reading' || attempt.module_type === 'listening') {
+        const exam = normalizeTestContent(testData.content_json, {
+          moduleType: attempt.module_type,
+          answerKey: testData.answer_key_json,
+        });
+        readingVariant = exam.readingVariant;
+        reviewItems = buildReviewItems(exam, attempt.user_answers_json ?? {});
+      }
     }
   } catch (err) {
     console.warn('Could not load test details on results page:', err);
@@ -151,7 +93,8 @@ async function ExamResultsServer({
     <ExamResultsClient
       attempt={attempt}
       testTitle={testTitle}
-      questions={questions}
+      reviewItems={reviewItems}
+      readingVariant={readingVariant}
       answerKeyWithdrawn={answerKeyWithdrawn}
     />
   );

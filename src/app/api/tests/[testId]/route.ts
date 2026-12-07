@@ -2,29 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isSubscriptionActive } from '@/lib/utils';
-import { maskCompletionPrompt } from '@/lib/test-content';
-
-interface RawQuestion {
-  questionNumber?: number;
-  category?: string;
-  promptText?: string;
-  options?: string[];
-  [key: string]: unknown;
-}
-
-interface RawSection {
-  sectionNumber?: number;
-  title?: string;
-  passageHtml?: string;
-  audioTimestampStart?: number;
-  questions?: RawQuestion[];
-  [key: string]: unknown;
-}
-
-interface RawTestContent {
-  sections?: RawSection[];
-  [key: string]: unknown;
-}
+import { normalizeTestContent, stripAnswers } from '@/lib/test-content';
 
 export async function GET(
   _req: NextRequest,
@@ -71,27 +49,12 @@ export async function GET(
       }
     }
 
-    const rawContent = test.content_json as RawTestContent | null;
-    let sanitizedContent: RawTestContent | unknown = rawContent;
-
-    if (rawContent && typeof rawContent === 'object' && Array.isArray(rawContent.sections)) {
-      sanitizedContent = {
-        ...rawContent,
-        sections: rawContent.sections.map((sec) => ({
-          ...sec,
-          questions: Array.isArray(sec.questions)
-            ? sec.questions.map((q) => ({
-                questionNumber: q.questionNumber,
-                category: q.category,
-                promptText: maskCompletionPrompt(q.category, q.promptText),
-                options: q.options,
-                correctAnswers: [],
-                explanation: '',
-              }))
-            : [],
-        })),
-      };
-    }
+    // Reading and Listening content is sent grouped, with every answer and
+    // explanation removed. Writing and Speaking prompts have no answers.
+    const isObjective = test.module_type === 'reading' || test.module_type === 'listening';
+    const clientContent = isObjective
+      ? stripAnswers(normalizeTestContent(test.content_json, { moduleType: test.module_type }))
+      : test.content_json;
 
     return NextResponse.json({
       id: test.id,
@@ -100,7 +63,7 @@ export async function GET(
       module_type: test.module_type,
       is_premium: test.is_premium,
       audio_url: test.audio_url,
-      content_json: sanitizedContent,
+      content_json: clientContent,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal server error';

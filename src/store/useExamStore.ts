@@ -13,11 +13,48 @@ export type ExamTextSize = 'standard' | 'large' | 'xlarge';
  * - 'expired': time ran out while the student was away (power cut, closed tab).
  *   Saved answers are kept and the timer stays expired, so the page's
  *   time-up handler submits them instead of throwing them away.
+ * - 'conflict': a different test still has answers that haven't been
+ *   submitted. Nothing was changed; ask the student before starting over
+ *   (call initExam again with { force: true }).
  */
-export type ExamInitResult = 'fresh' | 'resumed' | 'expired';
+export type ExamInitResult = 'fresh' | 'resumed' | 'expired' | 'conflict';
+
+/**
+ * What initExam would do, without changing anything. 'none' means a fresh
+ * start is safe.
+ */
+export type ExamPeekResult = 'running' | 'expired' | 'conflict' | 'none';
 
 /** How long after time-up saved answers are still submitted rather than discarded. */
 const EXPIRED_SUBMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function hasUnsubmittedAnswers(state: Pick<ExamState, 'answers' | 'gradedAnswers'>): boolean {
+  const gradedAnswers = state.gradedAnswers ?? {};
+  return Object.entries(state.answers).some(
+    ([key, value]) =>
+      typeof value === 'string' && value.trim() !== '' && gradedAnswers[Number(key)] !== value
+  );
+}
+
+function peekExamState(state: ExamState, testId: string, now: number): ExamPeekResult {
+  if (state.examEndsAt === null || !state.activeTestId) return 'none';
+  const withinSubmitWindow = now - state.examEndsAt < EXPIRED_SUBMIT_WINDOW_MS;
+  if (state.activeTestId === testId) {
+    if (state.examEndsAt > now) return 'running';
+    return hasUnsubmittedAnswers(state) && withinSubmitWindow ? 'expired' : 'none';
+  }
+  return hasUnsubmittedAnswers(state) && withinSubmitWindow ? 'conflict' : 'none';
+}
+
+/** "abc:reading" → where that test lives. */
+export function describeExamKey(key: string | null): { testId: string; moduleType: string; href: string } | null {
+  if (!key) return null;
+  const idx = key.lastIndexOf(':');
+  if (idx <= 0) return null;
+  const testId = key.slice(0, idx);
+  const moduleType = key.slice(idx + 1);
+  return { testId, moduleType, href: `/exam/${testId}/${moduleType}` };
+}
 
 export interface ExamState {
   activeTestId: string | null;
@@ -40,7 +77,8 @@ export interface ExamState {
   setExamTextSize: (size: ExamTextSize) => void;
   markAnswerGraded: (questionNumber: number, answer: string) => void;
   resetExam: () => void;
-  initExam: (testId: string, totalSeconds: number) => ExamInitResult;
+  peekExam: (testId: string) => ExamPeekResult;
+  initExam: (testId: string, totalSeconds: number, options?: { force?: boolean }) => ExamInitResult;
 }
 
 export const useExamStore = create<ExamState>()(
@@ -125,27 +163,15 @@ export const useExamStore = create<ExamState>()(
           examEndsAt: null,
           gradedAnswers: {},
         }),
-      initExam: (testId, totalSeconds) => {
-        const state = get();
+      peekExam: (testId) => peekExamState(get(), testId, Date.now()),
+      initExam: (testId, totalSeconds, options) => {
+        const status = peekExamState(get(), testId, Date.now());
+        if (status === 'running') return 'resumed';
+        if (status === 'expired') return 'expired';
+        // Starting a new test would wipe another test's unsubmitted answers.
+        if (status === 'conflict' && !options?.force) return 'conflict';
+
         const now = Date.now();
-
-        if (state.activeTestId === testId && state.examEndsAt !== null) {
-          if (state.examEndsAt > now) {
-            return 'resumed';
-          }
-
-          const gradedAnswers = state.gradedAnswers ?? {};
-          const hasUnsubmittedAnswers = Object.entries(state.answers).some(
-            ([key, value]) =>
-              typeof value === 'string' &&
-              value.trim() !== '' &&
-              gradedAnswers[Number(key)] !== value
-          );
-          if (hasUnsubmittedAnswers && now - state.examEndsAt < EXPIRED_SUBMIT_WINDOW_MS) {
-            return 'expired';
-          }
-        }
-
         set({
           activeTestId: testId,
           examEndsAt: now + totalSeconds * 1000,
