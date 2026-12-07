@@ -321,6 +321,17 @@ function normalizeMultiAnswerTokens(val: string): string[] | null {
   return Array.from(new Set(parts)).sort();
 }
 
+// T/F/NG and Y/N/NG short forms count as the full words, as on the paper
+// answer sheet. "N" means NO only in Y/N/NG, and "F" means FALSE only in T/F/NG.
+const JUDGEMENT_SHORT_FORMS: Record<'TFNG' | 'YNNG', Record<string, string>> = {
+  TFNG: { t: 'true', f: 'false', ng: 'not given' },
+  YNNG: { y: 'yes', n: 'no', ng: 'not given' },
+};
+
+function expandJudgement(cleaned: string, category: 'TFNG' | 'YNNG'): string {
+  return JUDGEMENT_SHORT_FORMS[category][cleaned] ?? cleaned.replace(/\s+/g, ' ');
+}
+
 export function extractOptionToken(val: string): string {
   const trimmed = val.trim();
   const match = trimmed.match(/^([A-Za-z]{1,4})\s*[.):-]\s+.+$/);
@@ -359,6 +370,11 @@ export function checkObjectiveAnswer(
   const cleanedUser = cleanAnswer(userAnswer);
   if (!cleanedUser) {
     return false;
+  }
+
+  if (category === 'TFNG' || category === 'YNNG') {
+    const user = expandJudgement(cleanedUser, category);
+    return acceptableAnswers.some((a) => expandJudgement(cleanAnswer(a), category) === user);
   }
 
   const userToken = extractOptionToken(userAnswer);

@@ -1,0 +1,78 @@
+{
+  "id": "b2222222-2222-2222-2222-222222222223",
+  "title": "Academic Writing Mock Test 2",
+  "testCategory": "full_mock",
+  "moduleType": "writing",
+  "isPremium": true,
+  "audioUrl": null,
+  "content": {
+    "tasks": [
+      {
+        "taskNumber": 1,
+        "type": "line_graph",
+        "promptText": "The graph below shows the percentage of workers in one European country who used four different ways of travelling to work between 1980 and 2020.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words.",
+        "visual": {
+          "kind": "line",
+          "title": "Main way of travelling to work, 1980–2020",
+          "unit": "%",
+          "max": 70,
+          "xLabels": [
+            "1980",
+            "1990",
+            "2000",
+            "2010",
+            "2020"
+          ],
+          "series": [
+            {
+              "name": "Car",
+              "values": [
+                41,
+                52,
+                60,
+                58,
+                49
+              ]
+            },
+            {
+              "name": "Bus",
+              "values": [
+                34,
+                26,
+                18,
+                15,
+                14
+              ]
+            },
+            {
+              "name": "Train",
+              "values": [
+                15,
+                13,
+                12,
+                14,
+                17
+              ]
+            },
+            {
+              "name": "Bicycle",
+              "values": [
+                10,
+                9,
+                10,
+                13,
+                20
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "taskNumber": 2,
+        "type": "essay",
+        "essayType": "opinion",
+        "promptText": "Write about the following topic:\n\nSome people believe that every young person should spend a year doing unpaid work in their local community before they start university or a job.\n\nTo what extent do you agree or disagree?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    ]
+  }
+}

@@ -11,13 +11,16 @@ import { isQuestionCategory, getAnswerMode, getQuestionTypeLabel } from './quest
 import {
   CAMBRIDGE_CATEGORY,
   type ExamQuestionGroup,
+  findEvidenceRange,
   findGapNumbers,
   formatWordLimit,
   getExamQuestions,
   getLayoutTexts,
   normalizeTestContent,
   parseOption,
+  passageParagraphs,
   type ExamContent,
+  type ExamSection,
   type ObjectiveModule,
 } from './test-content';
 import {
@@ -441,6 +444,85 @@ function checkAnswerKey(
   }
 }
 
+/** Types whose answers come in the same order as the text, as in the real test. */
+const IN_ORDER_TYPES = new Set([
+  'TFNG',
+  'YNNG',
+  'MCQ_SINGLE',
+  'SENTENCE_COMPLETION',
+  'NOTE_COMPLETION',
+  'TABLE_COMPLETION',
+  'FLOWCHART_COMPLETION',
+  'FORM_COMPLETION',
+  'SHORT_ANSWER',
+  'FILL_BLANKS',
+]);
+
+/** The passage paragraphs or the spoken lines of a section, for finding evidence. */
+function sourceTexts(section: ExamSection, moduleType: ObjectiveModule): string[] {
+  if (moduleType === 'reading') return passageParagraphs(section.passageHtml);
+  return (section.transcript ?? []).map((line) => line.text ?? '');
+}
+
+/** Where evidence sits in a section: paragraph/line index, then offset. -1 if absent. */
+function locateEvidence(texts: string[], evidence: string): number {
+  for (let i = 0; i < texts.length; i++) {
+    const range = findEvidenceRange(texts[i], evidence);
+    if (range) return i * 100000 + range[0];
+  }
+  return -1;
+}
+
+/**
+ * Evidence quotes must be found in the passage or script (they are highlighted
+ * on the review screen), and in-order question types should follow the text.
+ */
+function checkEvidence(exam: ExamContent, moduleType: ObjectiveModule, errors: string[], warnings: string[]) {
+  const missing: number[] = [];
+  const source = moduleType === 'reading' ? 'passage' : 'script';
+  for (const section of exam.sections) {
+    const texts = sourceTexts(section, moduleType);
+    if (moduleType === 'listening' && texts.length === 0) {
+      warnings.push(`Part ${section.sectionNumber} has no "transcript", so students can't check the recording when they review.`);
+      continue;
+    }
+    const spoken = normalizeTypedAnswer(texts.join(' | '));
+    for (const group of section.groups) {
+      const positions: Array<{ q: number; at: number }> = [];
+      for (const q of group.questions) {
+        if (!q.evidence) {
+          missing.push(q.questionNumber);
+        } else {
+          const at = locateEvidence(texts, q.evidence);
+          if (at === -1) {
+            errors.push(`Question ${q.questionNumber}: its "evidence" is not in the ${source} of ${moduleType === 'reading' ? 'Passage' : 'Part'} ${section.sectionNumber} (it must be copied exactly, within one ${moduleType === 'reading' ? 'paragraph' : 'line'}).`);
+          } else {
+            positions.push({ q: q.questionNumber, at });
+          }
+        }
+        if (moduleType === 'listening' && getAnswerMode(group.category) === 'typed') {
+          const heard = answerVariants(q).some((v) => containsPhrase(spoken, v));
+          if (!heard) {
+            warnings.push(`Question ${q.questionNumber}: no accepted answer is said word for word in the script. Check it is spelled out or clearly heard.`);
+          }
+        }
+      }
+      const ordered = IN_ORDER_TYPES.has(group.category) || (moduleType === 'listening' && group.category !== 'MCQ_MULTIPLE');
+      if (ordered) {
+        for (let i = 1; i < positions.length; i++) {
+          if (positions[i].at < positions[i - 1].at) {
+            warnings.push(`${group.heading}: the answer to Question ${positions[i].q} comes before Question ${positions[i - 1].q} in the ${source}. In the real test these answers follow the order of the text.`);
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (missing.length > 0) {
+    warnings.push(`No "evidence" for Questions ${formatList(missing)}, so the review screen can't show where the answer is.`);
+  }
+}
+
 export function validateTestUpload(input: ValidationInput): ValidationReport {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -512,6 +594,7 @@ export function validateTestUpload(input: ValidationInput): ValidationReport {
   if (noExplanation.length > 0) {
     warnings.push(`No explanation for Questions ${formatList(noExplanation)}. Students see explanations when they review their answers.`);
   }
+  checkEvidence(contentExam, moduleType, errors, warnings);
   checkMcqBalance(contentExam, warnings);
 
   return report(passageWords, contentExam);

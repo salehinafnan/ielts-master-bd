@@ -1,0 +1,59 @@
+{
+  "id": "b2222222-2222-2222-2222-222222222226",
+  "title": "Academic Writing Mock Test 5",
+  "testCategory": "full_mock",
+  "moduleType": "writing",
+  "isPremium": true,
+  "audioUrl": null,
+  "content": {
+    "tasks": [
+      {
+        "taskNumber": 1,
+        "type": "bar_chart",
+        "promptText": "The chart below shows the percentage of adults in five age groups in one country who said they had read at least one book for pleasure in the previous year, in 2004 and 2024.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words.",
+        "visual": {
+          "kind": "bar",
+          "horizontal": true,
+          "title": "Adults who read at least one book for pleasure in the previous year",
+          "unit": "%",
+          "max": 80,
+          "categories": [
+            "18–24",
+            "25–34",
+            "35–49",
+            "50–64",
+            "65 and over"
+          ],
+          "series": [
+            {
+              "name": "2004",
+              "values": [
+                61,
+                58,
+                63,
+                66,
+                70
+              ]
+            },
+            {
+              "name": "2024",
+              "values": [
+                48,
+                51,
+                55,
+                62,
+                68
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "taskNumber": 2,
+        "type": "essay",
+        "essayType": "two_part",
+        "promptText": "Write about the following topic:\n\nNowadays, many people choose to buy second-hand clothes instead of new ones.\n\nWhy is this happening? Is it a positive or negative development?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    ]
+  }
+}

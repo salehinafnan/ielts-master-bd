@@ -1,0 +1,93 @@
+{
+  "id": "d4444444-4444-4444-4444-444444444444",
+  "title": "Academic Speaking Mock Test 1",
+  "testCategory": "full_mock",
+  "moduleType": "speaking",
+  "isPremium": false,
+  "audioUrl": null,
+  "content": {
+    "part1": {
+      "frames": [
+        {
+          "topic": "Work or studies",
+          "lead": "Let's talk about what you do.",
+          "questions": [
+            "Do you work or are you a student?",
+            "What do you like most about your work or studies?",
+            "Is there anything you find difficult about it?",
+            "Do you think you will do the same kind of work in the future?"
+          ]
+        },
+        {
+          "topic": "Mornings",
+          "questions": [
+            "Do you usually get up early?",
+            "What's the first thing you do in the morning?",
+            "Are your mornings at the weekend different from your weekday mornings?",
+            "Would you like to change anything about your mornings? Why?"
+          ]
+        },
+        {
+          "topic": "Rain",
+          "questions": [
+            "How often does it rain where you live?",
+            "Do you like rainy days? Why or why not?",
+            "What do people in your country usually do when it rains?",
+            "Has the weather where you live changed since you were a child?"
+          ]
+        }
+      ]
+    },
+    "part2": {
+      "topic": "decisions",
+      "cueCard": {
+        "title": "Describe a difficult decision that you made.",
+        "prompts": [
+          "what the decision was",
+          "when you had to make it",
+          "what choices you had",
+          "and explain why the decision was difficult."
+        ]
+      },
+      "roundingOff": [
+        "Are you happy with the decision now?"
+      ]
+    },
+    "part3": {
+      "topic": "decisions",
+      "themes": [
+        {
+          "topic": "Decisions young people make",
+          "questions": [
+            {
+              "text": "What important decisions do young people in your country have to make?",
+              "followUps": [
+                "Who should help them to make these decisions?"
+              ]
+            },
+            {
+              "text": "Do young people today have more choices than their parents did?",
+              "followUps": [
+                "Is having more choice always a good thing?"
+              ]
+            }
+          ]
+        },
+        {
+          "topic": "Making decisions at work",
+          "questions": [
+            {
+              "text": "Is it better for important decisions at work to be made by one person or by a group?"
+            },
+            {
+              "text": "What qualities does a person need to make good decisions?",
+              "followUps": [
+                "Can these qualities be learned?"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

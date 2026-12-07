@@ -14,7 +14,7 @@ export type InteractiveLabType =
   | 'wt2-examiner-vision'
   | 's1-phonetic-mirror'
   | 'bg1-article-fixer'
-  | 'bg2-preposition-pyramid';
+  | 'wt2-question-types';
 
 export interface MasteryQuestion {
   id: string;
@@ -665,9 +665,9 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     },
     interactiveLab: {
       type: 'wt1-report-lab',
-      title: 'Band 9 Task 1 Report Deconstructor & Preposition Precision Lab',
+      title: 'Task 1 Model Report Deconstructor',
       instructions:
-        'Inspect each paragraph of the Band 9 European Meat Consumption report (178 words) and test your command of data prepositions.',
+        'Study the line graph, then inspect each paragraph of the model report on beef, chicken and fish consumption to see how it gives an overview and reports the data accurately.',
     },
     banglaPitfall: {
       alertTitle: 'Task 1 Preposition & Collocation Interference',
@@ -774,12 +774,12 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
         'Why do thousands of Bangladeshi students with good grammar remain stuck at Band 6.0 in Writing?',
       traps: [
         {
-          title: 'The Indecisive "Balanced" Fallacy',
-          badge: 'Task Response Cap 6.0',
+          title: 'The Unclear or Changing Position',
+          badge: 'Task Response',
           problem:
-            'Writing "I completely agree" in the intro, writing Body 2 against your own thesis, and concluding "Every coin has two sides."',
+            'Writing "I completely agree" in the intro, arguing against your own view in Body 2, and concluding "Every coin has two sides."',
           takeaway:
-            'Band 7+ Task Response requires a consistent, unambiguous position sustained from the first sentence to the final word.',
+            'Band 7 Task Response needs a clear position throughout. You may partly agree, but say so from the start and keep to it.',
         },
         {
           title: 'Memorized Coaching Templates',
@@ -813,9 +813,9 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
     },
     interactiveLab: {
       type: 'wt2-examiner-vision',
-      title: '"Examiner Vision" Band 9 Essay Deconstructor & Live Cliché Scanner',
+      title: '"Examiner Vision" Model Paragraph Deconstructor & Live Cliché Scanner',
       instructions:
-        'Toggle Cohesion, Lexical Resource, and Complex Grammar filters on the Band 9 Community Service essay, click highlighted phrases to read Examiner Notes, and test your own draft in the Live Banned Cliché Scanner.',
+        'Toggle the Cohesion, Lexical Resource and Grammar filters on the model introduction and body paragraph, click highlighted phrases to read the notes, and test your own sentences in the Live Banned Cliché Scanner.',
     },
     banglaPitfall: {
       alertTitle: 'Banned Coaching Clichés & Pseudo-Academic Filler',
@@ -872,7 +872,7 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           ],
           correctIndex: 2,
           explanation:
-            '"In conclusion," is clean, academic, and universally accepted at Band 9.',
+            '"In conclusion," is clear and appropriate in a formal essay. The others are informal or clichéd.',
         },
         {
           id: 'wt2-q3',
@@ -887,6 +887,167 @@ export const ACADEMY_LESSONS: AcademyLesson[] = [
           correctIndex: 1,
           explanation:
             'Pressing Enter twice creates an unmistakable blank line between paragraphs on screen.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'w-t2-2',
+    code: 'W-T2-2',
+    moduleId: 'module-4',
+    moduleTitle: 'Module 4: IELTS Academic Writing',
+    title: 'Task 2 — Reading the Question: Five Essay Types',
+    subtitle:
+      'Recognise opinion, discussion, problem–solution, advantages–disadvantages and two-part questions, and plan an answer that covers every part of the task.',
+    xpReward: 50,
+    estimatedMinutes: 14,
+    snapshot: {
+      moduleName: 'Writing Task 2 (250+ words | about 40 minutes | counts double Task 1)',
+      targetAudienceOrImpact:
+        'Task Response is a quarter of your Task 2 score. An essay that answers only part of the question cannot score well on it, however good the English is.',
+      coreObjective:
+        'Identify the question type in the first minute and plan paragraphs that answer every part of the question.',
+      mechanicsSummary:
+        'Before planning, find three things in the question: the topic, the specific focus, and every instruction (discuss, causes, solutions, outweigh, why, positive or negative). Each instruction needs its own part of your answer.',
+      comparisonTable: {
+        headers: ['Question type', 'Typical wording', 'Your essay must include', 'A safe paragraph plan'],
+        rows: [
+          ['Opinion', 'To what extent do you agree or disagree?', 'A clear position, kept all the way through', 'Two reasons for your view, or one paragraph each way if you partly agree'],
+          ['Discussion', 'Discuss both these views and give your own opinion.', 'Both views and your own opinion', 'View 1; view 2; your opinion in the introduction and conclusion'],
+          ['Problem–solution', 'What problems/causes …? What can be done …?', 'Both parts of the question', 'Problems or causes; solutions that match them'],
+          ['Advantages–disadvantages', 'Do the advantages outweigh the disadvantages?', 'Both sides and a judgement about which is greater', 'Advantages; disadvantages; judgement stated from the introduction'],
+          ['Two-part question', 'Why is this happening? Is it positive or negative?', 'An answer to each question', 'One body paragraph for each question'],
+        ],
+      },
+      ergonomicsSteps: [
+        {
+          title: '1. Underline every instruction (1 minute)',
+          detail:
+            'Copy the question into your plan and underline each instruction word. Two questions means two things to answer.',
+        },
+        {
+          title: '2. Match paragraphs to instructions (3 minutes)',
+          detail:
+            'Give each instruction at least one body paragraph, and write one sentence of plan for each before you start.',
+        },
+        {
+          title: '3. Check the plan against the question',
+          detail:
+            'Before writing, ask: if I write only this, have I answered every part? In an "outweigh" question, have I said which side is greater?',
+        },
+      ],
+    },
+    conceptsAndTraps: {
+      intro: 'Most Task Response problems come from answering the question you expected instead of the one on the screen.',
+      traps: [
+        {
+          title: 'Listing Both Sides Without a Judgement',
+          badge: 'Advantages–disadvantages',
+          problem:
+            '"Do the advantages outweigh the disadvantages?" answered with a list of advantages and a list of disadvantages, and no decision.',
+          takeaway:
+            '"Outweigh" asks you to decide which is greater. Say so in the introduction and conclusion, and let the body paragraphs support it.',
+        },
+        {
+          title: 'Forgetting Your Own Opinion',
+          badge: 'Discussion',
+          problem: '"Discuss both these views and give your own opinion" answered with two views but no opinion.',
+          takeaway: 'This question has three parts. Your opinion must be clear, usually in the introduction and again in the conclusion.',
+        },
+        {
+          title: 'Answering Only One Question',
+          badge: 'Two-part and problem–solution',
+          problem:
+            'A long, strong paragraph on causes, then two sentences of solutions, or none.',
+          takeaway:
+            'Each part of the question needs proper development. A balanced plan (one body paragraph per question) is the safest approach.',
+        },
+      ],
+      strategySteps: [
+        {
+          step: 'Read',
+          title: 'Find the topic and the focus',
+          description:
+            'The topic may be "housing"; the focus is narrower, e.g. "why young people cannot afford to live in cities". Write about the focus, not the general topic.',
+        },
+        {
+          step: 'Plan',
+          title: 'One body paragraph per instruction',
+          description:
+            'Use the table above to choose a plan. Make sure the solutions you suggest actually match the problems you described.',
+        },
+        {
+          step: 'Write',
+          title: 'Signal each part clearly',
+          description:
+            'Topic sentences such as "The main cause of this problem is …" and "One way to tackle this is …" show the examiner you have covered every part.',
+        },
+      ],
+    },
+    interactiveLab: {
+      type: 'wt2-question-types',
+      title: 'Question Type Sorter & Paragraph Planner',
+      instructions:
+        'Read each Task 2 question, choose its type, then compare your idea with the plan that answers every part of the question.',
+    },
+    banglaPitfall: {
+      alertTitle: 'One Memorised Template for Every Question',
+      rootProblem:
+        'Many coaching courses teach a single essay template, often "advantages and disadvantages", and students use it whatever the question asks.',
+      consequence:
+        'The essay may be fluent but only partly answers the question, which limits Task Response.',
+      fixSummary: 'Let the instructions in the question decide your paragraphs, not a template.',
+      comparisons: [
+        {
+          wrongOrTrap: '"There are many advantages and disadvantages of this." (for a "Why is this happening?" question)',
+          whyOrContext: 'Answers a different question',
+          band9Fix: '"There are two main reasons for this trend."',
+        },
+        {
+          wrongOrTrap: '"Both sides have their own merits." (as the final sentence of an "outweigh" essay)',
+          whyOrContext: 'No judgement is given',
+          band9Fix: '"Overall, the benefits of living alone clearly outweigh the drawbacks."',
+        },
+        {
+          wrongOrTrap: 'Writing your opinion only in the last sentence of a discussion essay',
+          whyOrContext: 'The position is unclear until the very end',
+          band9Fix: 'State your view in the introduction and return to it in the conclusion.',
+        },
+      ],
+    },
+    masteryGate: {
+      passingScorePercent: 80,
+      questions: [
+        {
+          id: 'wt22-q1',
+          question: 'The question asks: "Do the advantages of this outweigh the disadvantages?" What must your essay include?',
+          options: [
+            'Only the advantages',
+            'Advantages, disadvantages and a clear judgement about which is greater',
+            'Advantages and disadvantages, with no personal view',
+            'Solutions to the disadvantages',
+          ],
+          correctIndex: 1,
+          explanation: '"Outweigh" asks you to weigh the two sides and decide. Without a judgement, part of the question is not answered.',
+        },
+        {
+          id: 'wt22-q2',
+          question: 'Which question type requires you to present two views and also give your own opinion?',
+          options: ['Problem–solution', 'Two-part question', 'Discussion', 'Opinion (agree or disagree)'],
+          correctIndex: 2,
+          explanation: '"Discuss both these views and give your own opinion" has three parts: view 1, view 2 and your opinion.',
+        },
+        {
+          id: 'wt22-q3',
+          question: 'The question asks: "Why is this happening? Is it a positive or negative development?" What is the safest plan?',
+          options: [
+            'Write only about why it is happening, in detail',
+            'Answer each question in its own body paragraph',
+            'Discuss advantages and disadvantages without giving a view',
+            'Describe solutions to the problem',
+          ],
+          correctIndex: 1,
+          explanation: 'Two direct questions need two answers. One body paragraph for each keeps both parts fully developed.',
         },
       ],
     },

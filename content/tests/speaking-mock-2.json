@@ -1,0 +1,90 @@
+{
+  "id": "d4444444-4444-4444-4444-444444444445",
+  "title": "Academic Speaking Mock Test 2",
+  "testCategory": "full_mock",
+  "moduleType": "speaking",
+  "isPremium": true,
+  "audioUrl": null,
+  "content": {
+    "part1": {
+      "frames": [
+        {
+          "topic": "Where you live",
+          "lead": "Let's talk about where you live.",
+          "questions": [
+            "Do you live in a house or an apartment?",
+            "What do you like about the area where you live?",
+            "Is there anything you would like to change about your area?",
+            "Do you think you will live there for a long time?"
+          ]
+        },
+        {
+          "topic": "Music",
+          "questions": [
+            "How often do you listen to music?",
+            "What kind of music did you like when you were a child?",
+            "Do you prefer listening to music alone or with other people?",
+            "Have you ever learned to play a musical instrument?"
+          ]
+        },
+        {
+          "topic": "Gifts",
+          "questions": [
+            "How often do you buy gifts for other people?",
+            "What kind of gifts do you like to receive?",
+            "Is it difficult to choose a gift for someone? Why?",
+            "Do people in your country usually give gifts on special occasions?"
+          ]
+        }
+      ]
+    },
+    "part2": {
+      "topic": "places to visit",
+      "cueCard": {
+        "title": "Describe a place in your country that you would like to visit.",
+        "prompts": [
+          "where it is",
+          "how you know about it",
+          "what you would like to do there",
+          "and explain why you would like to visit this place."
+        ]
+      },
+      "roundingOff": [
+        "Do many people in your country visit this place?"
+      ]
+    },
+    "part3": {
+      "topic": "travel and tourism",
+      "themes": [
+        {
+          "topic": "Why people travel",
+          "questions": [
+            {
+              "text": "Why do people like to visit new places?",
+              "followUps": [
+                "Do people travel for the same reasons as in the past?"
+              ]
+            },
+            {
+              "text": "What effects can tourism have on the people who live in a popular area?"
+            }
+          ]
+        },
+        {
+          "topic": "Protecting places",
+          "questions": [
+            {
+              "text": "Should popular tourist sites limit the number of visitors?",
+              "followUps": [
+                "How could that be done fairly?"
+              ]
+            },
+            {
+              "text": "Who should pay to look after historic buildings: the government or the people who visit them?"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

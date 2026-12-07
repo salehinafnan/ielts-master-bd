@@ -10,7 +10,14 @@ import {
 
 const DEFAULT_FALLBACK_TESTS: MockTestItem[] = [
   {
-    id: 'a1111111-1111-1111-1111-111111111111',
+    id: 'e5555555-5555-5555-5555-555555555551',
+    title: 'Listening Mock Test 1',
+    test_category: 'full_mock',
+    module_type: 'listening',
+    is_premium: false,
+  },
+  {
+    id: 'a1111111-1111-1111-1111-111111111112',
     title: 'Academic Reading Mock Test 1',
     test_category: 'full_mock',
     module_type: 'reading',
@@ -42,12 +49,24 @@ async function TestsCatalogServer() {
     const adminDb = createAdminClient();
     const { data: testsData, error } = await adminDb
       .from('tests')
-      .select('id, title, test_category, module_type, is_premium, audio_url, created_at')
+      .select('id, title, test_category, module_type, is_premium, audio_url, created_at, retired:content_json->retired')
       .eq('test_category', 'full_mock')
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true })
+      .order('title', { ascending: true });
 
-    if (!error && testsData && testsData.length > 0) {
-      testsList = testsData as MockTestItem[];
+    // Retired tests were replaced by a newer version; they stay in the
+    // database only so old attempts can still be reviewed.
+    const current = (testsData ?? []).filter((t) => t.retired !== true);
+    if (!error && current.length > 0) {
+      testsList = current.map((t) => ({
+        id: t.id,
+        title: t.title,
+        test_category: t.test_category,
+        module_type: t.module_type,
+        is_premium: t.is_premium,
+        audio_url: t.audio_url,
+        created_at: t.created_at,
+      })) as MockTestItem[];
     }
   } catch (err) {
     console.error('Failed to load mock tests catalog:', err);

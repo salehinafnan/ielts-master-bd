@@ -37,6 +37,12 @@ export interface QuestionItem {
   options?: string[]; // Older content: per-question options
   correctAnswers: string[]; // Acceptable answers; "(the) royal court" marks optional words
   explanation: string; // Shown after test completion
+  /**
+   * The exact words in the passage (Reading) or transcript (Listening) that
+   * give the answer. Highlighted when the student reviews the test. For NOT
+   * GIVEN, the nearest related text. Never sent to the browser during a test.
+   */
+  evidence?: string;
   /** Diagram labelling: where the gap sits on the image, as % of width and height. */
   position?: { x: number; y: number };
 }
@@ -97,11 +103,24 @@ export interface QuestionGroup {
   questions: QuestionItem[];
 }
 
+/**
+ * One line of a Listening script: a speaker's words, or a silence (seconds)
+ * such as the time given to read the questions. The audio is recorded from
+ * this script, and students see it when they review the test.
+ */
+export interface TranscriptLine {
+  speaker?: string;
+  text?: string;
+  pause?: number;
+}
+
 export interface TestSection {
   sectionNumber: 1 | 2 | 3 | 4;
   title: string;
   passageHtml?: string; // For Reading passages
   audioTimestampStart?: number; // For Listening parts: where this part starts in the audio (seconds)
+  /** Listening: the script of this part. Shown only after the test. */
+  transcript?: TranscriptLine[];
   /** Grouped questions. Preferred for all new content. */
   questionGroups?: QuestionGroup[];
   /** Older content: a flat list, grouped automatically by type. */
@@ -115,6 +134,11 @@ export interface ReadingListeningTestContent {
   readingVariant?: ReadingVariant;
   /** Cambridge Companion only: an admin checked the key against the printed book. */
   answerKeyVerified?: boolean;
+  /**
+   * Replaced by a newer version: hidden from the test list, but kept so old
+   * attempts can still be reviewed against the questions they answered.
+   */
+  retired?: boolean;
   sections: TestSection[];
 }
 

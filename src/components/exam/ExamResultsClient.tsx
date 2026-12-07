@@ -5,7 +5,8 @@ import Link from 'next/link';
 import type { AIWritingEvaluation, AISpeakingEvaluation, ReadingVariant } from '@/lib/types';
 import { getMinimumRawForObjectiveBand, roundIeltsBand } from '@/lib/ielts-scoring';
 import { getQuestionTypeLabel, getQuestionTypeTip } from '@/lib/question-types';
-import type { ReviewItem } from '@/lib/test-marking';
+import type { ReviewItem, ReviewSource } from '@/lib/test-marking';
+import { EvidenceQuote, ReviewSourceDialog } from '@/components/exam/ReviewEvidence';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export function ExamResultsClient({
   attempt,
   testTitle,
   reviewItems,
+  reviewSources = [],
   readingVariant = 'academic',
   answerKeyWithdrawn = false,
 }: {
@@ -53,13 +55,17 @@ export function ExamResultsClient({
   testTitle: string | null;
   /** Reading/Listening answer review, marked on the server. */
   reviewItems: ReviewItem[];
+  /** Passages or Listening scripts, for showing where each answer is. */
+  reviewSources?: ReviewSource[];
   readingVariant?: ReadingVariant;
   /** The key this attempt was graded against has been withdrawn as unverified. */
   answerKeyWithdrawn?: boolean;
 }) {
   const [filterMode, setFilterMode] = useState<'all' | 'incorrect' | 'correct'>('all');
   const [expandedQuestions, setExpandedQuestions] = useState<Record<number, boolean>>({});
-
+  const [viewing, setViewing] = useState<{ source: ReviewSource; evidence?: string; questionNumber: number } | null>(
+    null
+  );
 
   const weaknessBreakdown = useMemo(
     () => attempt.weakness_breakdown_json || {},
@@ -635,12 +641,23 @@ export function ExamResultsClient({
                             </p>
                           )}
 
+                          {q.evidence && (
+                            <EvidenceQuote
+                              evidence={q.evidence}
+                              source={reviewSources.find((s) => s.sectionNumber === q.sectionNumber)}
+                              onShow={() => {
+                                const source = reviewSources.find((s) => s.sectionNumber === q.sectionNumber);
+                                if (source) setViewing({ source, evidence: q.evidence, questionNumber: q.questionNumber });
+                              }}
+                            />
+                          )}
+
                           {q.explanation && (
                             <div className="rounded-lg border border-border bg-surface p-3">
                               <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-foreground">
                                 Explanation &amp; Reference
                               </span>
-                              <p className="leading-relaxed text-muted-foreground">
+                              <p className="whitespace-pre-line leading-relaxed text-muted-foreground">
                                 {q.explanation}
                               </p>
                             </div>
@@ -653,6 +670,13 @@ export function ExamResultsClient({
             </CardContent>
           </Card>
         )}
+
+        <ReviewSourceDialog
+          source={viewing?.source ?? null}
+          evidence={viewing?.evidence}
+          questionNumber={viewing?.questionNumber}
+          onClose={() => setViewing(null)}
+        />
       </main>
     </div>
   );

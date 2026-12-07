@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/select';
 import { appToast } from '@/components/ui/toast';
 import { validateTestUpload } from '@/lib/test-validation';
+import { validateWritingContent } from '@/lib/writing-content';
+import { validateSpeakingContent } from '@/lib/speaking-content';
 import {
   CreditCard,
   FileUp,
@@ -317,7 +319,16 @@ export function AdminClient({
     }
 
     if (moduleType !== 'reading' && moduleType !== 'listening') {
-      setJsonValidationResult({ valid: true, message: 'JSON is valid.' });
+      const check = moduleType === 'writing' ? validateWritingContent(parsedContent) : validateSpeakingContent(parsedContent);
+      setJsonValidationResult({
+        valid: check.errors.length === 0,
+        message:
+          check.errors.length === 0
+            ? 'Ready to upload.'
+            : `${check.errors.length} problem${check.errors.length === 1 ? '' : 's'} to fix.`,
+        errors: check.errors,
+        warnings: check.warnings,
+      });
       return;
     }
 

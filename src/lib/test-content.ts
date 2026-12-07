@@ -9,6 +9,7 @@ import type {
   QuestionCategory,
   QuestionItem,
   ReadingVariant,
+  TranscriptLine,
 } from './types';
 import { getAnswerMode, isQuestionCategory } from './question-types';
 
@@ -87,6 +88,8 @@ export interface ExamSection {
   title: string;
   passageHtml?: string;
   audioTimestampStart?: number;
+  /** Listening script. Removed by stripAnswers. */
+  transcript?: TranscriptLine[];
   groups: ExamQuestionGroup[];
 }
 
@@ -196,12 +199,28 @@ function parseQuestion(raw: unknown, fallbackCategory?: QuestionCategory): Quest
   };
   const options = asStringArray(raw.options);
   if (options && options.length > 0) item.options = options;
+  if (typeof raw.evidence === 'string' && raw.evidence.trim()) item.evidence = raw.evidence.trim();
   if (isRecord(raw.position)) {
     const x = Number(raw.position.x);
     const y = Number(raw.position.y);
     if (Number.isFinite(x) && Number.isFinite(y)) item.position = { x, y };
   }
   return item;
+}
+
+function parseTranscript(value: unknown): TranscriptLine[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const lines: TranscriptLine[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw)) continue;
+    const pause = Number(raw.pause);
+    if (Number.isFinite(pause) && pause > 0) {
+      lines.push({ pause });
+    } else if (typeof raw.text === 'string' && raw.text.trim()) {
+      lines.push({ speaker: typeof raw.speaker === 'string' ? raw.speaker : undefined, text: raw.text });
+    }
+  }
+  return lines.length > 0 ? lines : undefined;
 }
 
 function byNumber(a: QuestionItem, b: QuestionItem) {
@@ -551,6 +570,7 @@ export function normalizeTestContent(
         passageHtml: typeof rawSection.passageHtml === 'string' ? rawSection.passageHtml : undefined,
         audioTimestampStart:
           typeof rawSection.audioTimestampStart === 'number' ? rawSection.audioTimestampStart : undefined,
+        transcript: parseTranscript(rawSection.transcript),
         groups: drafts.map((d) => finishGroup(d, ctx)),
       });
     });
@@ -601,23 +621,60 @@ export function findQuestionGroup(content: ExamContent, questionNumber: number):
   return undefined;
 }
 
-/** Remove answers and explanations before content is sent to the browser. */
+/**
+ * Remove answers, explanations, evidence and Listening scripts before content
+ * is sent to the browser.
+ */
 export function stripAnswers(content: ExamContent): ExamContent {
   return {
     ...content,
     sections: content.sections.map((section) => ({
-      ...section,
+      sectionNumber: section.sectionNumber,
+      title: section.title,
+      passageHtml: section.passageHtml,
+      audioTimestampStart: section.audioTimestampStart,
       groups: section.groups.map((group) => ({
         ...group,
-        questions: group.questions.map((q) => ({
-          ...q,
-          promptText: String(maskCompletionPrompt(q.category, q.promptText) ?? ''),
-          correctAnswers: [],
-          explanation: '',
-        })),
+        questions: group.questions.map((q) => {
+          const safe: QuestionItem = {
+            questionNumber: q.questionNumber,
+            category: q.category,
+            promptText: String(maskCompletionPrompt(q.category, q.promptText) ?? ''),
+            correctAnswers: [],
+            explanation: '',
+          };
+          if (q.options) safe.options = q.options;
+          if (q.position) safe.position = q.position;
+          return safe;
+        }),
       })),
     })),
   };
+}
+
+/** Is this stored test replaced by a newer version (see ReadingListeningTestContent.retired)? */
+export function isRetiredTest(contentJson: unknown): boolean {
+  return isRecord(contentJson) && contentJson.retired === true;
+}
+
+/** The text of a passage, one string per paragraph, for review screens. */
+export function passageParagraphs(html: string | undefined): string[] {
+  if (!html) return [];
+  return html
+    .split(/<\/p>|<br\s*\/?>|<\/h\d>|<\/li>|<\/div>/i)
+    .map((chunk) => decodeEntities(chunk.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
+    .replace(/&amp;/g, '&');
 }
 
 function layoutTexts(layout: CompletionLayout): string[] {
@@ -687,4 +744,37 @@ export function describeQuestion(group: ExamQuestionGroup | undefined, question:
   }
   if (group?.prompt) return group.prompt;
   return `Question ${question.questionNumber}`;
+}
+
+function foldChar(ch: string): string {
+  if (/[‘’ʼ`]/.test(ch)) return "'";
+  if (/[“”]/.test(ch)) return '"';
+  if (/[‐-―−]/.test(ch)) return '-';
+  return ch.toLowerCase();
+}
+
+/**
+ * Where `evidence` occurs in `text`, ignoring case, spacing, and curly versus
+ * straight quotes. Returns [start, end) in the original text, or null.
+ */
+export function findEvidenceRange(text: string, evidence: string): [number, number] | null {
+  const folded: string[] = [];
+  const origin: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (/\s/.test(ch)) {
+      if (folded.length > 0 && folded[folded.length - 1] !== ' ') {
+        folded.push(' ');
+        origin.push(i);
+      }
+      continue;
+    }
+    folded.push(foldChar(ch));
+    origin.push(i);
+  }
+  const needle = Array.from(evidence.trim().replace(/\s+/g, ' '), foldChar).join('');
+  if (!needle) return null;
+  const at = folded.join('').indexOf(needle);
+  if (at === -1) return null;
+  return [origin[at], origin[at + needle.length - 1] + 1];
 }

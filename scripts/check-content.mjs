@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * Checks the Reading/Listening tests in seed_mock_tests.sql with the same
- * checker the admin upload uses (src/lib/test-validation.ts).
+ * Checks every test in content/tests/ with the same checkers the admin upload
+ * uses (src/lib/test-validation.ts, writing-content.ts, speaking-content.ts).
  *
  *   npm run check:content
  *
- * Exits with code 1 if any test has errors.
+ * Exits with code 1 if any test has errors. Retired tests are checked for
+ * errors only.
  */
-import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { loadTestFiles } from './build-seed.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcUrl = pathToFileURL(path.join(root, 'src') + path.sep).href;
@@ -31,44 +33,64 @@ registerHooks({
   },
 });
 
-const { validateTestUpload } = await import(pathToFileURL(path.join(root, 'src/lib/test-validation.ts')).href);
+const load = (file) => import(pathToFileURL(path.join(root, 'src/lib', file)).href);
+const { validateTestUpload } = await load('test-validation.ts');
+const { validateWritingContent } = await load('writing-content.ts');
+const { validateSpeakingContent } = await load('speaking-content.ts');
 
-const sql = readFileSync(path.join(root, 'seed_mock_tests.sql'), 'utf8');
+/** Local files the content points at (audio, images) must exist under public/. */
+function checkLocalFiles(test, errors) {
+  const urls = [];
+  if (test.audioUrl) urls.push(test.audioUrl);
+  const walk = (value) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value)) {
+        if ((k === 'src' || k === 'imageUrl') && typeof v === 'string') urls.push(v);
+        else walk(v);
+      }
+    }
+  };
+  walk(test.content);
+  for (const url of urls) {
+    if (url.startsWith('/') && !existsSync(path.join(root, 'public', url))) {
+      errors.push(`${url} is not in public/.`);
+    }
+  }
+}
 
-// Each test is one INSERT: pick out its module type, title and JSON blocks.
-const inserts = sql.split(/INSERT INTO public\.tests/).slice(1);
 let failed = false;
-let checked = 0;
+const tests = loadTestFiles();
 
-for (const insert of inserts) {
-  const values = insert.match(/VALUES\s*\(\s*'[^']*',\s*'([^']*)',\s*'([^']*)',\s*'([^']*)'/);
-  if (!values) continue;
-  const [, title, testCategory, moduleType] = values;
-  if (moduleType !== 'reading' && moduleType !== 'listening') continue;
+for (const test of tests) {
+  let report;
+  if (test.moduleType === 'reading' || test.moduleType === 'listening') {
+    report = validateTestUpload({
+      moduleType: test.moduleType,
+      testCategory: test.testCategory,
+      content: test.content,
+      answerKey: test.answerKey ?? null,
+      audioUrl: test.moduleType === 'listening' ? (test.audioUrl ?? null) : undefined,
+    });
+  } else if (test.moduleType === 'writing') {
+    report = { ...validateWritingContent(test.content), summary: null };
+  } else {
+    report = { ...validateSpeakingContent(test.content), summary: null };
+  }
+  checkLocalFiles(test, report.errors);
 
-  const blocks = [...insert.matchAll(/\$_JSON_\$([\s\S]*?)\$_JSON_\$/g)].map((m) => JSON.parse(m[1]));
-  const audio = insert.match(/'(https?:\/\/[^']+\.(?:mp3|m4a|wav|ogg))'/);
-  const report = validateTestUpload({
-    moduleType,
-    testCategory,
-    content: blocks[0],
-    answerKey: blocks[1],
-    audioUrl: moduleType === 'listening' ? (audio ? audio[1] : null) : undefined,
-  });
-  checked += 1;
-
-  console.log(`\n${title} (${moduleType})`);
-  console.log(
-    `  ${report.summary.questionCount} questions in ${report.summary.sectionCount} sections` +
-      (report.summary.passageWords.length ? `; passage words: ${report.summary.passageWords.join(' / ')}` : '')
-  );
+  const retired = test.content.retired === true;
+  console.log(`\n${test.title} (${test.moduleType}, content/tests/${test.file})${retired ? ' [retired]' : ''}`);
+  if (report.summary) {
+    console.log(
+      `  ${report.summary.questionCount} questions in ${report.summary.sectionCount} sections` +
+        (report.summary.passageWords.length ? `; passage words: ${report.summary.passageWords.join(' / ')}` : '')
+    );
+  }
   for (const e of report.errors) console.log(`  ERROR    ${e}`);
-  for (const w of report.warnings) console.log(`  warning  ${w}`);
-  if (report.errors.length === 0) console.log('  No errors.');
+  if (!retired) for (const w of report.warnings) console.log(`  warning  ${w}`);
+  if (report.errors.length === 0) console.log(retired ? '  No errors (warnings not shown for retired tests).' : '  No errors.');
   if (report.errors.length > 0) failed = true;
 }
 
-if (checked === 0) {
-  console.log('No Reading or Listening tests found in seed_mock_tests.sql.');
-}
 process.exit(failed ? 1 : 0);

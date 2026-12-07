@@ -1,0 +1,1146 @@
+{
+  "id": "e5555555-5555-5555-5555-555555555551",
+  "title": "Listening Mock Test 1",
+  "testCategory": "full_mock",
+  "moduleType": "listening",
+  "isPremium": false,
+  "audioUrl": "/audio/listening-mock-1.m4a",
+  "audioBuild": {
+    "output": "public/audio/listening-mock-1.m4a",
+    "rate": 165,
+    "bitrate": 40000,
+    "voices": {
+      "Narrator": "Daniel",
+      "Receptionist": "Karen",
+      "Laura": "Moira",
+      "Ranger": "Samantha",
+      "Ruth": "Tessa",
+      "Jamal": "Rishi",
+      "Lecturer": "Karen"
+    }
+  },
+  "content": {
+    "sections": [
+      {
+        "sectionNumber": 1,
+        "title": "Part 1: Evening class enrolment",
+        "transcript": [
+          {
+            "speaker": "Narrator",
+            "text": "IELTS Listening practice test. In this test, you will hear a number of different recordings, and you will have to answer questions on what you hear. There will be time for you to read the instructions and questions, and you will have a chance to check your work. All the recordings will be played once only. The test is in four parts. Now turn to Part 1."
+          },
+          {
+            "pause": 3
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Part 1. You will hear a woman phoning a community centre to ask about an evening class. First, you have some time to look at questions 1 to 6."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen carefully and answer questions 1 to 6."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Good afternoon, Riverside Community Centre. How can I help you?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "Oh, hello. I'm calling about the evening classes. I picked up your programme last week and I'd like to sign up for one of the photography courses, if there are still places."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Certainly. I can take your details over the phone and enrol you now. Could I have your name, please?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "Yes, it's Laura Kelsey."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Is that K-E-L-S-E-Y?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "That's right."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "And your address?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "It's 27 Marlow Road. That's M-A-R-L-O-W. In Westbury."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "27 Marlow Road, Westbury. Lovely. Now, which course were you interested in? This term we've got three: portrait photography, wildlife photography and landscape photography."
+          },
+          {
+            "speaker": "Laura",
+            "text": "I was really hoping to do the wildlife one."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Ah, I'm sorry, that one filled up within a couple of days. It always does. There are still places on the other two, though."
+          },
+          {
+            "speaker": "Laura",
+            "text": "Oh, that's a shame. Well, I'm not really interested in taking pictures of people, so I'll go for landscape."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Good choice. It's one of our most popular courses. Now, the landscape course was on Tuesday evenings last term, but it's moved to Thursdays, because the tutor teaches somewhere else on Tuesdays now."
+          },
+          {
+            "speaker": "Laura",
+            "text": "Thursday's fine. When does it start?"
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "The first class is on the twelfth of September, and it runs for ten weeks."
+          },
+          {
+            "speaker": "Laura",
+            "text": "OK. And how much is it?"
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "The full fee is ninety-five pounds. But do you live in the borough?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "Yes, I do."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Then you get ten pounds off, so it'll be eighty-five pounds altogether."
+          },
+          {
+            "speaker": "Laura",
+            "text": "That's good. Can I pay now?"
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Yes, I can take a card payment at the end of the call."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Before you hear the rest of the conversation, you have some time to look at questions 7 to 10."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen and answer questions 7 to 10."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Laura",
+            "text": "Is there anything I need to know before the first class?"
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "A few things. Classes are usually held in the main hall, but for the first three weeks you'll be in the library, because the hall's being repainted."
+          },
+          {
+            "speaker": "Laura",
+            "text": "The library. OK."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "And you'll need your own camera. A phone camera isn't really suitable for this course, I'm afraid. The tutor also asks everyone to bring a tripod for the outdoor sessions. We've got two or three you can borrow, but not enough for the whole group."
+          },
+          {
+            "speaker": "Laura",
+            "text": "I've got one somewhere, I think. What about parking? Is there a car park at the centre?"
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "There is, and it's free in the evenings. You have to pay until half past five on weekdays... sorry, no, they changed it in the summer. It's free after six now. So if you arrive for the seven o'clock start, you won't have to pay anything."
+          },
+          {
+            "speaker": "Laura",
+            "text": "Great."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "And just one last question for our records. How did you hear about the course?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "Well, I'd looked at your website a few times, but I couldn't find the photography courses on it. In the end, I saw an advertisement in the local newspaper."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "The Westbury Echo?"
+          },
+          {
+            "speaker": "Laura",
+            "text": "Yes, that's the one."
+          },
+          {
+            "speaker": "Receptionist",
+            "text": "Thanks. That's useful to know. Right, if you've got your card ready, I'll take the payment now."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "That is the end of Part 1. You now have half a minute to check your answers to Part 1."
+          },
+          {
+            "pause": 30
+          }
+        ],
+        "questionGroups": [
+          {
+            "category": "FORM_COMPLETION",
+            "wordLimit": {
+              "words": 1,
+              "number": true
+            },
+            "layout": {
+              "kind": "form",
+              "title": "Riverside Community Centre: evening class enrolment",
+              "rows": [
+                {
+                  "label": "Name",
+                  "value": "Laura {{1}}"
+                },
+                {
+                  "label": "Address",
+                  "value": "27 {{2}} Road, Westbury"
+                },
+                {
+                  "label": "Course",
+                  "value": "{{3}} photography"
+                },
+                {
+                  "label": "Day",
+                  "value": "{{4}} evenings"
+                },
+                {
+                  "label": "First class",
+                  "value": "{{5}} September"
+                },
+                {
+                  "label": "Fee",
+                  "value": "£{{6}} (includes discount for local residents)"
+                }
+              ]
+            },
+            "questions": [
+              {
+                "questionNumber": 1,
+                "promptText": "",
+                "correctAnswers": [
+                  "Kelsey"
+                ],
+                "evidence": "Is that K-E-L-S-E-Y?",
+                "explanation": "The receptionist spells the surname: K-E-L-S-E-Y. Names that are spelled out must be spelled exactly, with a capital letter or without."
+              },
+              {
+                "questionNumber": 2,
+                "promptText": "",
+                "correctAnswers": [
+                  "Marlow"
+                ],
+                "evidence": "It's 27 Marlow Road. That's M-A-R-L-O-W.",
+                "explanation": "Laura spells the street name: M-A-R-L-O-W. The form already gives '27' and 'Road', so write only 'Marlow'."
+              },
+              {
+                "questionNumber": 3,
+                "promptText": "",
+                "correctAnswers": [
+                  "landscape"
+                ],
+                "evidence": "so I'll go for landscape",
+                "explanation": "Trap: Laura first asks for 'wildlife', but that course is full. She rejects portrait ('not really interested in taking pictures of people') and chooses landscape."
+              },
+              {
+                "questionNumber": 4,
+                "promptText": "",
+                "correctAnswers": [
+                  "Thursday"
+                ],
+                "evidence": "but it's moved to Thursdays",
+                "explanation": "Trap: the course 'was on Tuesday evenings last term', but it has 'moved to Thursdays'. Listen for words like 'but' and 'now' that signal a change. Write 'Thursday': the form already says 'evenings'."
+              },
+              {
+                "questionNumber": 5,
+                "promptText": "",
+                "correctAnswers": [
+                  "12",
+                  "12th",
+                  "twelfth"
+                ],
+                "evidence": "The first class is on the twelfth of September",
+                "explanation": "'The twelfth of September'. You can write 12 or 12th. Numbers are usually safer to write as digits."
+              },
+              {
+                "questionNumber": 6,
+                "promptText": "",
+                "correctAnswers": [
+                  "85",
+                  "85.00",
+                  "eighty-five"
+                ],
+                "evidence": "so it'll be eighty-five pounds altogether",
+                "explanation": "Trap: the full fee is ninety-five pounds, but Laura lives in the borough, so she gets ten pounds off: £85. The form says the fee includes the discount."
+              }
+            ]
+          },
+          {
+            "category": "NOTE_COMPLETION",
+            "wordLimit": {
+              "words": 1,
+              "number": true
+            },
+            "layout": {
+              "kind": "notes",
+              "title": "Before the course starts",
+              "lines": [
+                {
+                  "text": "Weeks 1–3: the class will meet in the {{7}}"
+                },
+                {
+                  "text": "Bring a camera (not a phone) and a {{8}} for outdoor sessions"
+                },
+                {
+                  "text": "Car park: no charge after {{9}} pm"
+                },
+                {
+                  "text": "Laura found out about the course from the {{10}}"
+                }
+              ]
+            },
+            "questions": [
+              {
+                "questionNumber": 7,
+                "promptText": "",
+                "correctAnswers": [
+                  "library"
+                ],
+                "evidence": "for the first three weeks you'll be in the library",
+                "explanation": "Paraphrase: 'Weeks 1–3' = 'for the first three weeks'.\nTrap: the main hall is the usual room, but it is being repainted."
+              },
+              {
+                "questionNumber": 8,
+                "promptText": "",
+                "correctAnswers": [
+                  "tripod"
+                ],
+                "evidence": "The tutor also asks everyone to bring a tripod for the outdoor sessions.",
+                "explanation": "The notes already say 'camera (not a phone)'. The extra item for outdoor sessions is a tripod. The centre has a few to lend, but not enough for everyone."
+              },
+              {
+                "questionNumber": 9,
+                "promptText": "",
+                "correctAnswers": [
+                  "6",
+                  "six",
+                  "6.00",
+                  "6:00"
+                ],
+                "evidence": "It's free after six now.",
+                "explanation": "Trap: the receptionist first says 'half past five', then corrects herself: 'sorry, no, they changed it … It's free after six now.' 'No charge' = 'free'."
+              },
+              {
+                "questionNumber": 10,
+                "promptText": "",
+                "correctAnswers": [
+                  "newspaper"
+                ],
+                "evidence": "I saw an advertisement in the local newspaper",
+                "explanation": "Trap: Laura had looked at the website, but she couldn't find the course there. She found out about it from an advertisement in the local newspaper."
+              }
+            ]
+          }
+        ],
+        "audioTimestampStart": 0
+      },
+      {
+        "sectionNumber": 2,
+        "title": "Part 2: Hillbrook Nature Reserve",
+        "transcript": [
+          {
+            "speaker": "Narrator",
+            "text": "Part 2. You will hear a ranger talking to a group of visitors at a nature reserve. First, you have some time to look at questions 11 to 15."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen carefully and answer questions 11 to 15."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Good morning, everyone, and welcome to Hillbrook Nature Reserve. My name's Kate Ellis, and I'm one of the rangers here. Before you set off, I'd like to tell you a little about the reserve and how to find your way around."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Many people assume that the lake is natural, or that it was made by damming the stream, but in fact it's the result of industry. Until the 1970s, this whole area was a gravel quarry. When the digging stopped, the pits slowly filled with water, and over the years plants and wildlife moved in. So the lake you'll see today is really a flooded quarry."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "After the quarry closed, the land was bought by the county council, and for many years the council ran the reserve itself. Since 2005, though, it's been managed by a charity, the Hillbrook Trust, and nearly all of the day-to-day work, from repairing paths to counting birds, is done by volunteers. The farmers whose land borders the reserve have been very supportive, and they let us cross their fields to reach the far end of the stream, but they don't have any role in running it."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Now, a few requests. Dogs are welcome as long as they're kept on a lead, and you're free to cycle on the main paths, though not on the narrow woodland trail. What we do ask is that you don't feed the ducks. I know it's tempting, especially with children, but bread is bad for the birds, and the leftovers pollute the water."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "If you're keen on birdwatching, you'll want to visit our bird hide. Most visitors go there in the afternoon, and it can get quite crowded. Some people think the best time is just before we close, when the birds come back to roost, and it's true that you'll see a lot of them then, but the light's usually too poor to see them clearly. If you really want to see the birds at their most active, go there early in the morning, soon after we open."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Finally, on Sundays there's a free guided walk with one of our volunteers. It leaves from the car park at ten o'clock. Numbers are limited to fifteen, so if you'd like to join it, you'll need to put your name on the list at the desk in the visitor centre. I'm afraid we can't take bookings by phone, because the office isn't staffed at weekends."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Before you hear the rest of the talk, you have some time to look at questions 16 to 20."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen and answer questions 16 to 20."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Right, let me show you where everything is. If you look at the map, you'll see we're here in the visitor centre, just inside the entrance from the car park."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "If you go out of the front door and take the main path straight ahead, going north, you'll come to the lake. On the way, you'll pass a small pond on your right, which is where school groups go pond-dipping. When you reach the path that runs round the lake, turn left and walk along the western shore, and you'll come to the bird hide. It's tucked away in the reeds right at the edge of the water, so please keep your voices down as you get close."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "If you turn right instead when you reach the lake, and follow the path round the eastern shore, you'll find the café. It's right next to the jetty where the rowing boats are kept, so you can sit outside with a coffee and watch them go out."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Families with young children usually head for the adventure playground. For that, you don't go up to the lake at all. Come out of the visitor centre and turn right, onto the path that goes east towards the woodland. You'll pass the toilets on your right almost straight away. Keep going until you're nearly at the trees, and the playground is on the left of the path, just before the woodland begins."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "The picnic area is in the opposite direction. Take the path that goes west from the visitor centre, towards the stream, and follow it right to the end. The picnic area is on your right, beside the stream, and there are plenty of tables there."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "And finally, don't miss the wildflower meadow. It's on the far side of the lake, at the northern edge of the reserve, so it's the furthest point from here, but in summer it's really worth the walk."
+          },
+          {
+            "speaker": "Ranger",
+            "text": "Right. If anyone has any questions, I'll be here at the desk for the next half hour."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "That is the end of Part 2. You now have half a minute to check your answers to Part 2."
+          },
+          {
+            "pause": 30
+          }
+        ],
+        "questionGroups": [
+          {
+            "category": "MCQ_SINGLE",
+            "questions": [
+              {
+                "questionNumber": 11,
+                "promptText": "The lake at Hillbrook was formed when",
+                "options": [
+                  "A. a dam was built across the stream.",
+                  "B. a quarry filled with water.",
+                  "C. a valley flooded after heavy rain."
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "So the lake you'll see today is really a flooded quarry.",
+                "explanation": "The pits of an old gravel quarry 'slowly filled with water'.\nTrap: A. The ranger mentions damming the stream only as something people wrongly assume."
+              },
+              {
+                "questionNumber": 12,
+                "promptText": "Who manages the reserve now?",
+                "options": [
+                  "A. the county council",
+                  "B. local farmers",
+                  "C. a charity"
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "Since 2005, though, it's been managed by a charity, the Hillbrook Trust",
+                "explanation": "The council ran the reserve in the past, but 'since 2005' a charity has managed it. 'Now' in the question points to the present.\nTrap: B. The farmers are supportive, but they 'don't have any role in running it'."
+              },
+              {
+                "questionNumber": 13,
+                "promptText": "Visitors are asked not to",
+                "options": [
+                  "A. cycle on the main paths.",
+                  "B. feed the ducks.",
+                  "C. bring dogs into the reserve."
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "What we do ask is that you don't feed the ducks.",
+                "explanation": "Dogs are welcome on a lead, and cycling is allowed on the main paths. The one request is not to feed the ducks, because bread is bad for them."
+              },
+              {
+                "questionNumber": 14,
+                "promptText": "According to the ranger, the best time to watch birds from the hide is",
+                "options": [
+                  "A. early in the morning.",
+                  "B. in the afternoon.",
+                  "C. just before the reserve closes."
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "go there early in the morning, soon after we open",
+                "explanation": "Trap: most visitors go in the afternoon, and 'some people think' the best time is before closing, but the ranger says the light is then too poor. She recommends early morning."
+              },
+              {
+                "questionNumber": 15,
+                "promptText": "People who want to join the Sunday guided walk should",
+                "options": [
+                  "A. phone the reserve office.",
+                  "B. arrive at the car park before ten o'clock.",
+                  "C. add their name to a list in the visitor centre."
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "you'll need to put your name on the list at the desk in the visitor centre",
+                "explanation": "The walk leaves from the car park at ten, but to join it you must put your name on the list at the visitor centre desk. Phone bookings aren't possible."
+              }
+            ]
+          },
+          {
+            "category": "MAP_LABELLING",
+            "image": {
+              "src": "/images/listening-mock-1-map.svg",
+              "alt": "Map of Hillbrook Nature Reserve. The car park and entrance are at the bottom. Just inside is the visitor centre. A main path runs north from the visitor centre to the lake, with letter I beside it. Letter B is on the western shore of the lake, C is north of the lake, and D is on the eastern shore beside the jetty. A path runs east from the visitor centre towards the woodland, with G just south of it near the visitor centre and F north of it at the edge of the woodland. E is inside the woodland. A path runs west from the visitor centre to the stream, with H just south of it near the visitor centre and A north of it beside the stream."
+            },
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I"
+            ],
+            "questions": [
+              {
+                "questionNumber": 16,
+                "promptText": "Bird hide",
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "turn left and walk along the western shore, and you'll come to the bird hide",
+                "explanation": "From the visitor centre, go north to the lake, then turn left (west). The hide is on the western shore, at the water's edge: B.\nTrap: I is the pond on the main path."
+              },
+              {
+                "questionNumber": 17,
+                "promptText": "Café",
+                "correctAnswers": [
+                  "D"
+                ],
+                "evidence": "It's right next to the jetty where the rowing boats are kept",
+                "explanation": "Turn right (east) at the lake and follow the eastern shore. The café is next to the jetty: D."
+              },
+              {
+                "questionNumber": 18,
+                "promptText": "Adventure playground",
+                "correctAnswers": [
+                  "F"
+                ],
+                "evidence": "the playground is on the left of the path, just before the woodland begins",
+                "explanation": "Go east from the visitor centre. The toilets (G) are on the right almost at once. The playground is further on, on the left (north) of the path, just before the woodland: F.\nTrap: E is inside the woodland."
+              },
+              {
+                "questionNumber": 19,
+                "promptText": "Picnic area",
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "The picnic area is on your right, beside the stream",
+                "explanation": "Go west to the end of the path. Walking west, 'on your right' means to the north: A, beside the stream.\nTrap: H is near the visitor centre, not at the end of the path."
+              },
+              {
+                "questionNumber": 20,
+                "promptText": "Wildflower meadow",
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "It's on the far side of the lake, at the northern edge of the reserve",
+                "explanation": "'The far side of the lake' from the visitor centre is the north side, at the edge of the reserve: C."
+              }
+            ]
+          }
+        ],
+        "audioTimestampStart": 337.9
+      },
+      {
+        "sectionNumber": 3,
+        "title": "Part 3: A presentation on e-books",
+        "transcript": [
+          {
+            "speaker": "Narrator",
+            "text": "Part 3. You will hear two students, Ruth and Jamal, discussing a presentation about how students use e-books. First, you have some time to look at questions 21 to 27."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen carefully and answer questions 21 to 27."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Ruth",
+            "text": "So, Jamal, now that the survey's closed, shall we go through the results before we plan the presentation?"
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Sure. The good news is that we got over two hundred replies, which is more than I expected. And I was really worried the online form would crash with that many people using it, but it worked perfectly."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "It did. Though there's one thing that bothers me. We wanted to compare students in different years, but hardly any first-years filled it in. Something like twelve, out of two hundred."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "That's true. We can't really say anything about first-years with numbers like that. And there's the problem with question six."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "The one about how many e-books people read each month?"
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Yes. Judging by the comments, a lot of people thought 'e-book' included journal articles and PDFs that lecturers put online. So some of the numbers are huge, and I don't think we can rely on that question at all."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "We should mention that. At least we've got plenty of time for the analysis. Two weeks should be more than enough. And Dr Hassan was happy with the first draft of the questionnaire, apart from its length, so that's something."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Right. So, the structure of the presentation. I had the history of e-books at the start. Do you think we could just make it shorter?"
+          },
+          {
+            "speaker": "Ruth",
+            "text": "Honestly, I'd take it out altogether. Everyone in the class knows what an e-book is, and it doesn't connect to our research question."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Fair enough. Let's drop it. What about the section on how we did the survey?"
+          },
+          {
+            "speaker": "Ruth",
+            "text": "We need that, because people will want to know how reliable the results are. But it's far too long at the moment. One slide would be enough."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "OK, I'll cut it down. Then there's the reading speed data. At the moment it's just a table full of numbers."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "Could we turn that into a chart? The difference between screen and paper would be much easier to see as bars."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Good idea. I'll do that. And the part on cost? I've only got one line saying e-books are cheaper."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "That needs expanding. It isn't really that simple. The library pays for subscriptions, and some e-books can only be borrowed by a few people at once. We should include the figures the librarian gave us."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "OK, more detail there, then. And finally, the quotations from students. I'd put them near the beginning, to get people interested."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "Hmm. I was going to suggest we ask Dr Hassan what he thinks, but actually, I think they'd work better as our conclusion. Let's put them at the end, so we finish with students' own voices."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Yes, that's a nice way to finish. Let's do that."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Before you hear the rest of the discussion, you have some time to look at questions 28 to 30."
+          },
+          {
+            "pause": 30
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen and answer questions 28 to 30."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Ruth",
+            "text": "What did you find most surprising in the results?"
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Well, everyone expected students to prefer print for long texts, and they did, so that wasn't a surprise. What did surprise me was that the mature students, the ones over twenty-five, used e-books the most. I'd assumed it would be the youngest students."
+          },
+          {
+            "speaker": "Ruth",
+            "text": "Me too. And did you see the comments about revision? Most people said they still use printed textbooks when they revise."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "Is that because screens make their eyes tired?"
+          },
+          {
+            "speaker": "Ruth",
+            "text": "A few people did say that. And a couple mentioned that they could sell the books afterwards. But the main reason was memory. They said they could remember where something was on a page, like halfway down on the left, and that helped them recall it in the exam."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "That's interesting. We should definitely include that. So, what's next? Should we send the survey out again to first-years, to get more replies?"
+          },
+          {
+            "speaker": "Ruth",
+            "text": "There isn't really time for that. And we can practise the presentation together next week, once it's written. I think the first thing we need to do is see the librarian again. If we're going to say more about cost, we need the latest subscription figures."
+          },
+          {
+            "speaker": "Jamal",
+            "text": "OK. I'll email her this afternoon and arrange a meeting."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "That is the end of Part 3. You now have half a minute to check your answers to Part 3."
+          },
+          {
+            "pause": 30
+          }
+        ],
+        "questionGroups": [
+          {
+            "category": "MCQ_MULTIPLE",
+            "prompt": "Which TWO problems with their survey do the students mention?",
+            "options": [
+              "A. Some people misunderstood one of the questions.",
+              "B. There is not enough time to analyse the results.",
+              "C. Very few first-year students replied.",
+              "D. The online form stopped working.",
+              "E. Their tutor rejected the first version."
+            ],
+            "questions": [
+              {
+                "questionNumber": 21,
+                "promptText": "",
+                "correctAnswers": [
+                  "A",
+                  "C"
+                ],
+                "evidence": "hardly any first-years filled it in",
+                "explanation": "C: 'very few first-year students replied' = 'hardly any first-years filled it in'.\nA: people thought 'e-book' included articles and PDFs, so question six can't be relied on.\nB, D and E are mentioned only to be rejected: two weeks is 'more than enough', the form 'worked perfectly', and the tutor was 'happy with the first draft'."
+              },
+              {
+                "questionNumber": 22,
+                "promptText": "",
+                "correctAnswers": [
+                  "A",
+                  "C"
+                ],
+                "evidence": "a lot of people thought 'e-book' included journal articles and PDFs",
+                "explanation": "C: 'very few first-year students replied' = 'hardly any first-years filled it in'.\nA: people thought 'e-book' included articles and PDFs, so question six can't be relied on.\nB, D and E are mentioned only to be rejected: two weeks is 'more than enough', the form 'worked perfectly', and the tutor was 'happy with the first draft'."
+              }
+            ]
+          },
+          {
+            "category": "MATCHING_FEATURES",
+            "title": "Decisions",
+            "instructions": "What do the students decide to do with each part of their presentation?\nChoose **FIVE** answers from the box and write the correct letter, **A–G**, next to Questions 23–27.",
+            "options": [
+              "A. make it shorter",
+              "B. add more detail",
+              "C. show it as a chart",
+              "D. move it to the end",
+              "E. remove it",
+              "F. ask their tutor about it",
+              "G. use it as the introduction"
+            ],
+            "questions": [
+              {
+                "questionNumber": 23,
+                "promptText": "the history of e-books",
+                "correctAnswers": [
+                  "E"
+                ],
+                "evidence": "Honestly, I'd take it out altogether.",
+                "explanation": "Jamal suggests making it shorter, but Ruth would 'take it out altogether', and Jamal agrees: 'Let's drop it.'\nTrap: A (make it shorter) is the first idea, not the decision."
+              },
+              {
+                "questionNumber": 24,
+                "promptText": "how the survey was done",
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "But it's far too long at the moment. One slide would be enough.",
+                "explanation": "They keep this section, but it is 'far too long'. Jamal: 'I'll cut it down.' Cut down = make shorter."
+              },
+              {
+                "questionNumber": 25,
+                "promptText": "the reading speed data",
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "Could we turn that into a chart?",
+                "explanation": "The table of numbers will become a chart, so the difference between screen and paper is easier to see."
+              },
+              {
+                "questionNumber": 26,
+                "promptText": "the cost of e-books",
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "That needs expanding.",
+                "explanation": "'Needs expanding' and 'more detail there' = add more detail: subscription costs and the librarian's figures."
+              },
+              {
+                "questionNumber": 27,
+                "promptText": "the students' comments",
+                "correctAnswers": [
+                  "D"
+                ],
+                "evidence": "Let's put them at the end, so we finish with students' own voices.",
+                "explanation": "Trap: Jamal wants them near the beginning (G), and Ruth almost suggests asking Dr Hassan (F), but they decide to put them at the end."
+              }
+            ]
+          },
+          {
+            "category": "MCQ_SINGLE",
+            "questions": [
+              {
+                "questionNumber": 28,
+                "promptText": "What surprised Jamal about the survey results?",
+                "options": [
+                  "A. Students preferred printed books for long texts.",
+                  "B. Older students used e-books more than younger ones.",
+                  "C. First-year students rarely used the library."
+                ],
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "the mature students, the ones over twenty-five, used e-books the most",
+                "explanation": "'Older students' = 'the mature students, the ones over twenty-five'.\nTrap: A. Everyone expected that result, so it 'wasn't a surprise'."
+              },
+              {
+                "questionNumber": 29,
+                "promptText": "According to Ruth, most students use printed textbooks for revision because",
+                "options": [
+                  "A. they can remember where information appears on the page.",
+                  "B. they can sell the books when they have finished.",
+                  "C. reading on a screen makes their eyes tired."
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "They said they could remember where something was on a page",
+                "explanation": "Eye strain (C) and selling books (B) were each mentioned by only a few people. 'The main reason was memory': remembering where something was on the page."
+              },
+              {
+                "questionNumber": 30,
+                "promptText": "What will the students do first?",
+                "options": [
+                  "A. meet the librarian",
+                  "B. send the survey to more first-years",
+                  "C. practise the presentation"
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "I think the first thing we need to do is see the librarian again.",
+                "explanation": "There isn't time to resend the survey (B), and they will practise next week, after the presentation is written (C). 'The first thing' is to see the librarian, and Jamal will arrange a meeting."
+              }
+            ]
+          }
+        ],
+        "audioTimestampStart": 682.2
+      },
+      {
+        "sectionNumber": 4,
+        "title": "Part 4: How honeybees communicate",
+        "transcript": [
+          {
+            "speaker": "Narrator",
+            "text": "Part 4. You will hear a lecture about how honeybees communicate. You now have some time to look at questions 31 to 40."
+          },
+          {
+            "pause": 45
+          },
+          {
+            "speaker": "Narrator",
+            "text": "Now listen carefully and answer questions 31 to 40."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "Good morning. In today's lecture on animal behaviour, I'm going to look at one of the most remarkable communication systems in nature: the dance language of the honeybee."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "Most of what we know about it goes back to the Austrian scientist Karl von Frisch, who spent decades studying bees and who shared a Nobel Prize for his work in 1973. Von Frisch noticed that when a forager bee found a good source of food, other bees from the same hive soon arrived at it, even when he moved the food a long way from the hive. Somehow, the forager was telling her sisters where to go."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "The answer, he discovered, lay in what's now called the waggle dance. When the forager returns to the hive, she performs this dance on the vertical surface of the honeycomb. It's worth remembering that it's completely dark inside a hive, so this isn't a visual display in the way we might imagine. The dance has a repeated pattern: the bee runs forward in a straight line, waggling her body from side to side, then circles back to the start and does it again."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "The angle of that straight waggle run is the key to direction. Bees use the sun as their reference point. If the food lies in the same direction as the sun, the bee waggles straight up the comb. If it's, say, forty degrees to the right of the sun, she waggles forty degrees to the right of vertical. In other words, the bees translate an angle to the sun outside into an angle to gravity inside the hive. And because the sun moves across the sky, the dancers gradually adjust the angle as the day goes on."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "The second piece of information is distance, and this is shown by how long each waggle run lasts. The longer the run, the further away the food. As a rough guide, a run lasting about one second indicates food somewhere around a kilometre away, though the exact relationship varies between colonies."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "So how do the other bees follow a dance they can't see? They crowd around the dancer and pick up the vibrations she produces through the comb and the air, and they keep in contact with her using their antennae. The dancer also carries the scent of the flowers she has visited, which gives the followers a further clue about what to look for when they arrive."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "What about food that's very close to the hive? Von Frisch described a different movement for this, which he called the round dance, where the bee simply circles without giving clear directions. Today, though, most researchers see this as just a waggle dance with extremely short runs, rather than a separate signal."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "Now, the dance isn't only used to find food. One of the most interesting discoveries of recent decades concerns what happens when a colony needs a new home. In late spring, a large colony often divides, and the old queen leaves with thousands of workers, forming a swarm. The swarm usually settles on a branch while a few hundred scout bees search for a suitable place to live, such as a hollow tree."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "The American biologist Thomas Seeley spent years studying how these scouts make their choice. He found that they inspect each possible site very carefully. A scout will actually walk around inside a cavity, and in this way she can judge its volume. Bees seem to prefer a space of around forty litres, big enough to store honey for the winter. They also favour sites with a small entrance, which is easier to defend and keeps the nest warm."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "When a scout finds a good site, she returns to the swarm and dances for it, and other scouts go to inspect it. The better the site, the longer and more enthusiastically she dances, so the best sites attract more and more support. The swarm doesn't wait for every scout to agree, however. Once enough scouts are present at one site at the same time, the bees take that as the decision, and the whole swarm flies off to its new home."
+          },
+          {
+            "speaker": "Lecturer",
+            "text": "This kind of decision-making has attracted interest well beyond biology. Researchers in computing, for example, have used the bees' method as a model for sharing work between computer servers, so that busy machines can pass tasks on to ones that are less busy. And that brings me to a broader question, which is what other animals' communication can teach us..."
+          },
+          {
+            "pause": 2
+          },
+          {
+            "speaker": "Narrator",
+            "text": "That is the end of the Listening test. You now have two minutes to check your answers."
+          }
+        ],
+        "questionGroups": [
+          {
+            "category": "NOTE_COMPLETION",
+            "wordLimit": {
+              "words": 1
+            },
+            "layout": {
+              "kind": "notes",
+              "title": "How honeybees communicate",
+              "lines": [
+                {
+                  "text": "The waggle dance",
+                  "heading": true
+                },
+                {
+                  "text": "performed on the {{31}} surface of the comb, in darkness",
+                  "indent": 1
+                },
+                {
+                  "text": "direction of food is shown in relation to the {{32}}",
+                  "indent": 1
+                },
+                {
+                  "text": "the dancer changes the angle over the day",
+                  "indent": 2
+                },
+                {
+                  "text": "the time each waggle run lasts shows the {{33}} to the food",
+                  "indent": 1
+                },
+                {
+                  "text": "other bees follow the dance by sensing {{34}}",
+                  "indent": 1
+                },
+                {
+                  "text": "the dancer's body also has the {{35}} of the flowers",
+                  "indent": 1
+                },
+                {
+                  "text": "for food close to the hive: once seen as a separate '{{36}} dance'",
+                  "indent": 1
+                },
+                {
+                  "text": "Choosing a new home",
+                  "heading": true
+                },
+                {
+                  "text": "part of a colony leaves the hive as a {{37}}",
+                  "indent": 1
+                },
+                {
+                  "text": "scouts walk around inside a possible site to judge its {{38}}",
+                  "indent": 1
+                },
+                {
+                  "text": "bees prefer sites with a small {{39}}",
+                  "indent": 1
+                },
+                {
+                  "text": "the method has been used to share work between computer {{40}}",
+                  "indent": 1
+                }
+              ]
+            },
+            "questions": [
+              {
+                "questionNumber": 31,
+                "promptText": "",
+                "correctAnswers": [
+                  "vertical"
+                ],
+                "evidence": "she performs this dance on the vertical surface of the honeycomb",
+                "explanation": "The forager dances 'on the vertical surface of the honeycomb'. The darkness explains why the followers can't simply watch."
+              },
+              {
+                "questionNumber": 32,
+                "promptText": "",
+                "correctAnswers": [
+                  "sun"
+                ],
+                "evidence": "Bees use the sun as their reference point.",
+                "explanation": "'In relation to' = 'reference point'. The angle of the run equals the angle between the food and the sun.\nTrap: gravity is also mentioned, but it is what the angle is shown against inside the hive. The direction outside is relative to the sun."
+              },
+              {
+                "questionNumber": 33,
+                "promptText": "",
+                "correctAnswers": [
+                  "distance"
+                ],
+                "evidence": "The second piece of information is distance, and this is shown by how long each waggle run lasts.",
+                "explanation": "'The time each waggle run lasts' = 'how long each waggle run lasts'. That shows distance: about one second for roughly a kilometre."
+              },
+              {
+                "questionNumber": 34,
+                "promptText": "",
+                "correctAnswers": [
+                  "vibrations",
+                  "vibration"
+                ],
+                "evidence": "pick up the vibrations she produces through the comb and the air",
+                "explanation": "'Sensing' = 'pick up'. Followers can't see the dance in the dark, so they detect its vibrations. They also touch the dancer with their antennae, but 'antennae' does not fit 'by sensing …'."
+              },
+              {
+                "questionNumber": 35,
+                "promptText": "",
+                "correctAnswers": [
+                  "scent"
+                ],
+                "evidence": "The dancer also carries the scent of the flowers she has visited",
+                "explanation": "'The dancer's body also has' = 'the dancer also carries'. Only the word you hear counts: 'scent'."
+              },
+              {
+                "questionNumber": 36,
+                "promptText": "",
+                "correctAnswers": [
+                  "round"
+                ],
+                "evidence": "which he called the round dance",
+                "explanation": "Von Frisch called it the 'round dance'. Today most researchers see it as a waggle dance with very short runs, which is why the notes say 'once seen as a separate' dance."
+              },
+              {
+                "questionNumber": 37,
+                "promptText": "",
+                "correctAnswers": [
+                  "swarm"
+                ],
+                "evidence": "the old queen leaves with thousands of workers, forming a swarm",
+                "explanation": "'Part of a colony leaves' = 'a large colony often divides, and the old queen leaves with thousands of workers, forming a swarm'."
+              },
+              {
+                "questionNumber": 38,
+                "promptText": "",
+                "correctAnswers": [
+                  "volume"
+                ],
+                "evidence": "and in this way she can judge its volume",
+                "explanation": "Scouts walk around inside a cavity to 'judge its volume'. Bees prefer about forty litres.\nTrap: 'entrance' is the next answer, not this one."
+              },
+              {
+                "questionNumber": 39,
+                "promptText": "",
+                "correctAnswers": [
+                  "entrance"
+                ],
+                "evidence": "They also favour sites with a small entrance",
+                "explanation": "'Prefer' = 'favour'. A small entrance is easier to defend and keeps the nest warm."
+              },
+              {
+                "questionNumber": 40,
+                "promptText": "",
+                "correctAnswers": [
+                  "servers"
+                ],
+                "evidence": "as a model for sharing work between computer servers",
+                "explanation": "'Share work between computer …' = 'sharing work between computer servers', so busy machines can pass tasks to less busy ones."
+              }
+            ]
+          }
+        ],
+        "audioTimestampStart": 1064.9
+      }
+    ]
+  }
+}

@@ -68,6 +68,17 @@ export const ACADEMY_LESSON_SUMMARIES: AcademyLessonSummary[] = [
     estimatedMinutes: 15,
   },
   {
+    id: 'w-t2-2',
+    code: 'W-T2-2',
+    moduleId: 'module-4',
+    moduleTitle: 'Module 4: IELTS Academic Writing',
+    title: 'Task 2 — Reading the Question: Five Essay Types',
+    subtitle:
+      'Recognise opinion, discussion, problem–solution, advantages–disadvantages and two-part questions, and plan an answer that covers every part of the task.',
+    xpReward: 50,
+    estimatedMinutes: 14,
+  },
+  {
     id: 's-1',
     code: 'S-1',
     moduleId: 'module-5',

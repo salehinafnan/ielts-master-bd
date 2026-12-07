@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { validateTestUpload } from '@/lib/test-validation';
+import { validateWritingContent } from '@/lib/writing-content';
+import { validateSpeakingContent } from '@/lib/speaking-content';
 import { getExamQuestions, normalizeTestContent } from '@/lib/test-content';
 
 const VALID_CATEGORIES = new Set(['full_mock', 'cambridge_companion']);
@@ -79,26 +81,29 @@ export async function POST(req: NextRequest) {
     }
 
     let answerKeyJson: unknown = body.answer_key_json || null;
-    let warnings: string[] = [];
+    const report = isObjective
+      ? validateTestUpload({
+          moduleType,
+          testCategory,
+          content: contentJson,
+          answerKey: answerKeyJson,
+          audioUrl: moduleType === 'listening' ? audioUrl : undefined,
+        })
+      : moduleType === 'writing'
+        ? validateWritingContent(contentJson)
+        : validateSpeakingContent(contentJson);
+    if (report.errors.length > 0) {
+      return NextResponse.json(
+        {
+          error: `The test has ${report.errors.length} problem${report.errors.length === 1 ? '' : 's'} to fix before it can be uploaded.`,
+          errors: report.errors,
+          warnings: report.warnings,
+        },
+        { status: 422 }
+      );
+    }
+    const warnings = report.warnings;
     if (isObjective) {
-      const report = validateTestUpload({
-        moduleType,
-        testCategory,
-        content: contentJson,
-        answerKey: answerKeyJson,
-        audioUrl: moduleType === 'listening' ? audioUrl : undefined,
-      });
-      if (report.errors.length > 0) {
-        return NextResponse.json(
-          {
-            error: `The test has ${report.errors.length} problem${report.errors.length === 1 ? '' : 's'} to fix before it can be uploaded.`,
-            errors: report.errors,
-            warnings: report.warnings,
-          },
-          { status: 422 }
-        );
-      }
-      warnings = report.warnings;
       // Answers live in the content; a second copy of the key could drift.
       // Only answer-key-only uploads (Cambridge Companion) keep it.
       if (getExamQuestions(normalizeTestContent(contentJson, { moduleType })).length > 0) {

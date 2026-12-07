@@ -67,7 +67,7 @@ GEMINI_API_KEY=your-gemini-api-key
 
 ### 3. Database Setup
 1. Execute [`schema.sql`](./schema.sql) in your Supabase SQL editor to create all required tables.
-2. Seed initial tests and universities using [`scripts/seed-database.js`](./scripts/seed-database.js) or [`seed_mock_tests.sql`](./seed_mock_tests.sql).
+2. Seed the mock tests by running [`seed_mock_tests.sql`](./seed_mock_tests.sql) in the SQL editor, or `node scripts/seed-database.js` (needs `.env.local` with the service role key). See section 5.
 
 ### 4. Run Locally
 
@@ -78,17 +78,30 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser.
 
-### 5. Adding Reading and Listening Tests
+### 5. Writing and Updating Tests
 
-Each section of `content_json` holds `questionGroups`: a question type, the questions, and optional shared parts (an options list, a `wordLimit`, a notes/form/table/flow-chart/summary `layout` with `{{n}}` gaps, or an image). Instructions such as "Choose NO MORE THAN TWO WORDS from the passage" are generated from the type and word limit. The full format is documented in [`src/lib/types.ts`](./src/lib/types.ts); the admin uploader has a sample.
+The built-in mock tests live in [`content/tests/`](./content/tests), one JSON file per test (`id`, `title`, `testCategory`, `moduleType`, `isPremium`, `audioUrl`, `content`). After editing them:
+
+```bash
+npm run check:content   # check every test (needs Node 22.18 or newer)
+npm run build:seed      # regenerate seed_mock_tests.sql from content/tests
+```
+
+Then run `seed_mock_tests.sql` in the Supabase SQL Editor (or `node scripts/seed-database.js` with `.env.local`). Rows are matched by id, so re-running it is safe.
+
+**Reading and Listening.** Each section holds `questionGroups`: a question type, the questions, and optional shared parts (an options list, a `wordLimit`, a notes/form/table/flow-chart/summary `layout` with `{{n}}` gaps, or an image). Instructions such as "Choose NO MORE THAN TWO WORDS from the passage" are generated from the type and word limit. Each question can carry `evidence`: the exact words in the passage or script that give the answer, highlighted when students review their test. Listening sections also hold their `transcript`. The full format is documented in [`src/lib/types.ts`](./src/lib/types.ts); the admin uploader has a sample.
 
 Answers live in the content, so leave `answer_key_json` empty for mock tests. It is only used for Cambridge Companion key-only uploads.
 
-Every upload is checked (numbering, answer key, word limits, answers leaking into questions, answers present in the passage, passage length, distractors). Errors block the upload; warnings are shown in the admin panel. To check the seed file (needs Node 22.18 or newer):
+**Listening audio.** `npm run build:listening-audio -- content/tests/listening-mock-1.json` records the script with the macOS voices set in the file's `audioBuild` block, saves it under `public/audio/`, and writes each part's start time into the test. This is a draft recording; for the best practice material, replace the file with one read by voice actors from the same script and pauses, and update each part's `audioTimestampStart`. Audio hosted elsewhere must allow CORS so it can be downloaded in full before the test starts.
 
-```bash
-npm run check:content
-```
+**Writing.** Task 1 charts are stored as data (`visual`: bar, line, pie or table), drawn by the exam page and given to the AI examiner as exact figures. Task 2 has an `essayType`.
+
+**Speaking.** Part 1 has topic `frames`, Part 2 a `cueCard` and `roundingOff` questions, and Part 3 `themes` whose questions may have `followUps`. See [`src/lib/speaking-content.ts`](./src/lib/speaking-content.ts).
+
+**Replacing a test.** To publish a new version of a Reading or Listening test that students have already taken, give it a new id and set `"retired": true` in the old test's `content`. Retired tests are hidden from the test list but kept, so old results still show the questions the student answered.
+
+Every admin upload is checked as well (numbering, answer key, word limits, answers leaking into questions, answers and evidence present in the passage, passage length, distractors). Errors block the upload; warnings are shown in the admin panel.
 
 ---
 
@@ -102,6 +115,9 @@ npm run check:content
 - `src/lib/test-content.ts` — Reads stored test content into question groups with standard instructions.
 - `src/lib/test-marking.ts` — Marks a paper (word limits, "choose TWO") and builds the results review.
 - `src/lib/test-validation.ts` — The content checker used on upload and by `npm run check:content`.
+- `src/lib/writing-content.ts`, `src/lib/speaking-content.ts` — Writing Task 1 chart data and essay types; Speaking test structure.
+- `content/tests/` — The built-in mock tests; `seed_mock_tests.sql` is generated from them.
+- `scripts/` — `check-content`, `build-seed`, `build-listening-audio` and `seed-database`.
 - `src/lib/ielts-scoring.ts` — IELTS band conversion and answer marking.
 
 ---

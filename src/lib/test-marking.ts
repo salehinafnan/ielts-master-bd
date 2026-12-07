@@ -1,5 +1,11 @@
 import type { QuestionItem } from './types';
-import { describeQuestion, formatWordLimit, type ExamContent, type ExamQuestionGroup } from './test-content';
+import {
+  describeQuestion,
+  formatWordLimit,
+  passageParagraphs,
+  type ExamContent,
+  type ExamQuestionGroup,
+} from './test-content';
 import { checkObjectiveAnswer, extractOptionToken, fitsWordLimit } from './ielts-scoring';
 import { getAnswerMode } from './question-types';
 
@@ -77,6 +83,41 @@ export interface ReviewItem {
   wordLimit?: string;
   /** The answer was wrong only because it went over the word limit. */
   overWordLimit?: boolean;
+  /** Passage or part the question belongs to. */
+  sectionNumber: number;
+  /** The exact words in the passage or script that give the answer. */
+  evidence?: string;
+}
+
+/** A passage or Listening script, shown on the review screen with evidence highlighted. */
+export interface ReviewSource {
+  sectionNumber: number;
+  title: string;
+  kind: 'passage' | 'transcript';
+  /** Passage paragraphs, or the spoken lines of the script. */
+  blocks: Array<{ speaker?: string; text: string }>;
+}
+
+export function buildReviewSources(content: ExamContent): ReviewSource[] {
+  const sources: ReviewSource[] = [];
+  for (const section of content.sections) {
+    if (section.passageHtml) {
+      sources.push({
+        sectionNumber: section.sectionNumber,
+        title: section.title,
+        kind: 'passage',
+        blocks: passageParagraphs(section.passageHtml).map((text) => ({ text })),
+      });
+    } else if (section.transcript) {
+      const blocks = section.transcript
+        .filter((line) => line.text)
+        .map((line) => ({ speaker: line.speaker, text: line.text as string }));
+      if (blocks.length > 0) {
+        sources.push({ sectionNumber: section.sectionNumber, title: section.title, kind: 'transcript', blocks });
+      }
+    }
+  }
+  return sources;
 }
 
 function optionLabel(options: string[] | undefined, answer: string): string {
@@ -130,6 +171,8 @@ export function buildReviewItems(
           isCorrect,
           wordLimit,
           overWordLimit: overWordLimit || undefined,
+          sectionNumber: section.sectionNumber,
+          evidence: q.evidence,
         });
       }
     }

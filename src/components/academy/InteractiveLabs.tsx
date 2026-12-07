@@ -30,6 +30,9 @@ const Wt2ExaminerVisionAndClicheLab = dynamic(() => import('@/components/academy
 const S1PhoneticMirrorAndAreaLab = dynamic(() => import('@/components/academy/labs/S1Lab'), {
   loading: () => <LabLoadingPlaceholder />,
 });
+const Wt2QuestionTypeLab = dynamic(() => import('@/components/academy/labs/Wt2TypesLab'), {
+  loading: () => <LabLoadingPlaceholder />,
+});
 const Bg1ArticleAndPrepositionLab = dynamic(() => import('@/components/academy/labs/Bg1Lab'), {
   loading: () => <LabLoadingPlaceholder />,
 });
@@ -52,8 +55,9 @@ export function InteractiveLabs({ labType }: InteractiveLabsProps) {
       return <Wt2ExaminerVisionAndClicheLab />;
     case 's1-phonetic-mirror':
       return <S1PhoneticMirrorAndAreaLab />;
+    case 'wt2-question-types':
+      return <Wt2QuestionTypeLab />;
     case 'bg1-article-fixer':
-    case 'bg2-preposition-pyramid':
     default:
       return <Bg1ArticleAndPrepositionLab />;
   }

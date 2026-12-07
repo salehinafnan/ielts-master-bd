@@ -6,12 +6,49 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
 import { AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
 
+const HIGHLIGHT_STYLES = {
+  cohesion: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-b border-emerald-500 px-1 rounded',
+  lexical: 'bg-sky-500/15 text-sky-900 dark:text-sky-200 border-b border-sky-500 px-1 rounded',
+  grammar: 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-b border-amber-500 px-1 rounded',
+} as const;
+
+function Highlight({
+  kind,
+  active,
+  note,
+  onSelect,
+  children,
+}: {
+  kind: keyof typeof HIGHLIGHT_STYLES;
+  active: boolean;
+  note: string;
+  onSelect: (note: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(note)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(note);
+        }
+      }}
+      className={cn('cursor-pointer', active && HIGHLIGHT_STYLES[kind])}
+    >
+      {children}
+    </span>
+  );
+}
+
 export default function Wt2ExaminerVisionAndClicheLab() {
   const [showCohesion, setShowCohesion] = useState(true);
   const [showLexical, setShowLexical] = useState(true);
   const [showGrammar, setShowGrammar] = useState(true);
   const [activeNote, setActiveNote] = useState<string>(
-    'Click any highlighted segment in the Band 9 essay below to inspect why it scores Band 9 vs. Band 6.'
+    'Click any highlighted phrase in the model paragraphs below to see what it does well.'
   );
   const [draftCheck, setDraftCheck] = useState(
     'Since the dawn of human civilization, this topic has a plethora of merits because every coin has two sides.'
@@ -26,7 +63,7 @@ export default function Wt2ExaminerVisionAndClicheLab() {
       <div className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Examiner Vision: Band 9 Essay Lab (&quot;Compulsory Community Service&quot;)
+            Examiner Vision: model introduction and body paragraph (&quot;Compulsory Community Service&quot;)
           </span>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
@@ -69,71 +106,59 @@ export default function Wt2ExaminerVisionAndClicheLab() {
         </div>
 
         <div className="text-xs sm:text-sm leading-relaxed text-foreground space-y-3 font-serif bg-background p-4 rounded-lg border border-border">
-          <p>
-            It is often suggested that voluntary work within the community should be instituted as a mandatory component of secondary school curricula.{' '}
-            <span
-              onClick={() =>
-                setActiveNote(
-                  'COHESION & TASK RESPONSE (Band 9): "I wholeheartedly agree with this proposition" establishes an unmistakable, unambiguous position in Sentence 2 (Band 6 equivalent: "This essay will discuss both sides").'
-                )
-              }
-              className={
-                showCohesion
-                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-b border-emerald-500 px-1 rounded cursor-pointer'
-                  : 'cursor-pointer'
-              }
-            >
-              I wholeheartedly agree with this proposition
-            </span>
-            , as mandatory service{' '}
-            <span
-              onClick={() =>
-                setActiveNote(
-                  'COMPLEX GRAMMAR & LEXICAL RESOURCE (Band 9): Non-finite participial clause ("while imparting indispensable real-world competencies") combines two high-level ideas seamlessly.'
-                )
-              }
-              className={
-                showGrammar
-                  ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-b border-amber-500 px-1 rounded cursor-pointer'
-                  : 'cursor-pointer'
-              }
-            >
-              cultivates civic responsibility in adolescents while imparting indispensable real-world competencies
-            </span>{' '}
-            that traditional academic study cannot provide.
+          <p className="font-sans text-[11px] text-muted-foreground">
+            Question: Some people think secondary school students should have to do unpaid work in their local
+            community. To what extent do you agree or disagree?
           </p>
-
           <p>
-            The primary rationale for making public service compulsory is that it{' '}
-            <span
-              onClick={() =>
-                setActiveNote(
-                  'LEXICAL RESOURCE (Band 9): Precise academic collocations ("nurtures social empathy", "marginalized segments of society") replace repetitive Band 6 words like "helps poor people".'
-                )
-              }
-              className={
-                showLexical
-                  ? 'bg-sky-500/15 text-sky-900 dark:text-sky-200 border-b border-sky-500 px-1 rounded cursor-pointer'
-                  : 'cursor-pointer'
-              }
+            Some people argue that secondary school students should be required to do unpaid work in their local
+            community.{' '}
+            <Highlight
+              kind="cohesion"
+              active={showCohesion}
+              onSelect={setActiveNote}
+              note="TASK RESPONSE: the position is stated in the second sentence, and the two reasons preview the body paragraphs. Compare a weak opening such as &quot;This essay will discuss both sides&quot;, which gives no view."
             >
-              nurtures social empathy and civic mindedness from an early age
-            </span>
-            . By participating in organized community initiatives—such as assisting at food distribution centers—students gain firsthand exposure to societal challenges.{' '}
-            <span
-              onClick={() =>
-                setActiveNote(
-                  'COHESION (Band 9): "Consequently, institutionalizing this requirement..." links the concrete example directly back to the overarching thesis (PEEL Link).'
-                )
-              }
-              className={
-                showCohesion
-                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-b border-emerald-500 px-1 rounded cursor-pointer'
-                  : 'cursor-pointer'
-              }
+              I agree with this view, because such work teaches young people responsibility
+            </Highlight>{' '}
+            and gives them{' '}
+            <Highlight
+              kind="lexical"
+              active={showLexical}
+              onSelect={setActiveNote}
+              note="LEXICAL RESOURCE: &quot;practical skills that classroom study cannot provide&quot; is precise and natural. Good vocabulary is accurate and suited to the topic, not rare or decorative."
             >
-              Consequently, institutionalizing this requirement ensures that schools develop socially conscious citizens.
-            </span>
+              practical skills that classroom study cannot provide
+            </Highlight>
+            .
+          </p>
+          <p>
+            The main benefit of compulsory community service is that it helps teenagers understand the lives of people
+            unlike themselves.{' '}
+            <Highlight
+              kind="grammar"
+              active={showGrammar}
+              onSelect={setActiveNote}
+              note="GRAMMAR: a complex sentence with a relative clause (&quot;who spends a few hours …&quot;) and a precise example. Range comes from varied, accurate structures, not from long words."
+            >
+              A student who spends a few hours each week helping at a food bank, for example, sees at first hand the
+              difficulties faced by families on low incomes.
+            </Highlight>{' '}
+            Experiences like this are more likely to make young people care about social problems than lessons about
+            them.{' '}
+            <Highlight
+              kind="cohesion"
+              active={showCohesion}
+              onSelect={setActiveNote}
+              note="COHESION: &quot;For this reason&quot; links the example back to the argument (the Link in PEEL), and &quot;rather than voluntary&quot; answers the question directly: why compulsory?"
+            >
+              For this reason, making the scheme compulsory rather than voluntary would ensure that every student, not
+              only the most motivated, gains this understanding.
+            </Highlight>
+          </p>
+          <p className="font-sans text-[11px] text-muted-foreground">
+            An excerpt for teaching, not a complete essay: a full Task 2 answer needs at least 250 words. It has not been
+            scored by an IELTS examiner.
           </p>
         </div>
 

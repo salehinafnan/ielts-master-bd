@@ -1,0 +1,548 @@
+{
+  "id": "a1111111-1111-1111-1111-111111111112",
+  "title": "Academic Reading Mock Test 1",
+  "testCategory": "full_mock",
+  "moduleType": "reading",
+  "isPremium": false,
+  "audioUrl": null,
+  "content": {
+    "readingVariant": "academic",
+    "sections": [
+      {
+        "sectionNumber": 1,
+        "title": "The development of the bicycle",
+        "passageHtml": "<p>In June 1817, a German inventor named Karl von Drais set off from the city of Mannheim on a machine of his own design. It had two wooden wheels, one behind the other, a padded seat and a bar for steering, but no pedals: the rider sat astride the frame and pushed against the ground with his feet, rather like a child on a modern balance bike. Drais covered about 13 kilometres in roughly an hour, a speed that compared well with that of the horse-drawn mail coaches of the time. He called his invention the Laufmaschine, or 'running machine'. Some historians have suggested that he was looking for a substitute for the horse after the disastrous harvests of 1816, when many animals died because there was too little grain to feed them, although there is no firm evidence that this was what he had in mind.</p><p>The running machine was briefly fashionable. Copies were soon being built in France and Britain, where they were known as 'draisines' or 'hobby horses', and wealthy young men raced them in parks. But the craze faded within a few years. The machines were heavy and tiring to push uphill, and in several cities riders were banned from using the pavements, which were often the only smooth surfaces available.</p><p>Pedals finally appeared in the 1860s, when makers in Paris began attaching cranks directly to the front wheel. Exactly who deserves the credit is still disputed: a Paris blacksmith called Pierre Michaux and a young mechanic called Pierre Lallement have both been named as the inventor. Their 'velocipedes' could be ridden without the rider's feet ever touching the ground, but they had wooden wheels and iron tyres, and on the cobbled streets of the day the ride was so uncomfortable that the English nicknamed them 'boneshakers'.</p><p>Because the pedals turned the front wheel directly, each turn of the pedals moved the machine forward by exactly one turn of that wheel. Makers soon realised that a bigger front wheel would carry the rider further with each stroke, and during the 1870s the wheel grew until some were around one and a half metres high. These high-wheelers, known later, after two British coins of very different sizes, as 'penny-farthings', were fast and surprisingly light, thanks to wheels with thin wire spokes and solid rubber tyres. They were also dangerous. The rider sat almost directly above the front wheel, so a stone in the road or a sudden stop could throw him forwards over the handlebars, an accident so common that it had its own name: 'taking a header'. Riding one was largely a sport for young men with money and nerve.</p><p>The machine that ended the high-wheeler's reign was built in Coventry, England. In 1885 John Kemp Starley produced the Rover, which had wheels of similar size and a chain that transferred power from the pedals to the rear wheel. Gearing, rather than a giant wheel, now determined how far the bicycle travelled with each turn of the pedals, and the rider sat low enough to put both feet on the ground. It was marketed as the 'safety bicycle'. Three years later, a Scottish vet living in Belfast, John Boyd Dunlop, fitted air-filled rubber tubes to the wheels of his son's tricycle to give a smoother ride. An earlier patent for a pneumatic tyre, granted to Robert William Thomson in the 1840s, had been largely forgotten, and Dunlop's version quickly became standard on bicycles.</p><p>Together, the safety bicycle and the pneumatic tyre produced a boom in the 1890s. Prices fell as factories adopted mass-production methods, and for the first time large numbers of working people could afford a machine that let them travel several times faster than they could walk. Cyclists formed clubs, and in the United States they led a campaign for better roads, which, ironically, later benefited the motor car. The bicycle changed women's lives too. Long skirts were impractical for cycling, so many women adopted looser 'rational dress', and the freedom to travel unaccompanied became, for some, a political statement. In 1896 the American campaigner for women's rights Susan B. Anthony told a newspaper that the bicycle had 'done more to emancipate women than anything else in the world'.</p><p>Most of the technical problems of cycling had been solved by 1900. The diamond-shaped frame, the chain drive and the pneumatic tyre all appear, in essentially the same form, on most bicycles sold today. Even the earliest form of the machine has returned: the pedal-less balance bikes on which many young children now learn to ride work on exactly the principle that Drais demonstrated two centuries ago.</p>",
+        "questionGroups": [
+          {
+            "category": "TABLE_COMPLETION",
+            "wordLimit": {
+              "words": 1
+            },
+            "layout": {
+              "kind": "table",
+              "title": "Early bicycles",
+              "columns": [
+                "Machine",
+                "Date",
+                "Design",
+                "Problems"
+              ],
+              "rows": [
+                [
+                  "Running machine",
+                  "1817",
+                  "no pedals: the rider moved it by pushing with his {{1}}",
+                  "heavy; riders not allowed on the {{2}} in some cities"
+                ],
+                [
+                  "Velocipede",
+                  "1860s",
+                  "pedals fixed to the {{3}} wheel",
+                  "uncomfortable because of iron tyres"
+                ],
+                [
+                  "High-wheeler",
+                  "1870s",
+                  "light wheels with thin wire {{4}}",
+                  "rider could be thrown over the {{5}}"
+                ],
+                [
+                  "Safety bicycle",
+                  "1885",
+                  "wheels of similar size; a {{6}} drives the back wheel",
+                  "—"
+                ]
+              ]
+            },
+            "questions": [
+              {
+                "questionNumber": 1,
+                "promptText": "",
+                "correctAnswers": [
+                  "feet"
+                ],
+                "evidence": "pushed against the ground with his feet",
+                "explanation": "Paraphrase: 'no pedals' and 'moved it by pushing' = the rider 'pushed against the ground'.\nOnly one word is allowed, so write 'feet', not 'his feet'."
+              },
+              {
+                "questionNumber": 2,
+                "promptText": "",
+                "correctAnswers": [
+                  "pavements"
+                ],
+                "evidence": "in several cities riders were banned from using the pavements",
+                "explanation": "Paraphrase: 'not allowed on' = 'banned from using'; 'in some cities' = 'in several cities'.\nTrap: 'parks' is where wealthy young men raced the machines, not where riders were banned."
+              },
+              {
+                "questionNumber": 3,
+                "promptText": "",
+                "correctAnswers": [
+                  "front"
+                ],
+                "evidence": "attaching cranks directly to the front wheel",
+                "explanation": "Paraphrase: 'pedals fixed to' = 'attaching cranks directly to'. The pedals turned the front wheel, which is also why the next machine, the high-wheeler, had such a large front wheel."
+              },
+              {
+                "questionNumber": 4,
+                "promptText": "",
+                "correctAnswers": [
+                  "spokes"
+                ],
+                "evidence": "thanks to wheels with thin wire spokes and solid rubber tyres",
+                "explanation": "Paraphrase: 'light' = 'surprisingly light, thanks to wheels with thin wire spokes'.\nTrap: 'tyres' is also in the sentence, but the table already says 'wire', and the tyres were 'solid rubber', not wire."
+              },
+              {
+                "questionNumber": 5,
+                "promptText": "",
+                "correctAnswers": [
+                  "handlebars"
+                ],
+                "evidence": "could throw him forwards over the handlebars",
+                "explanation": "Paraphrase: 'rider could be thrown over the …' = 'a sudden stop could throw him forwards over the handlebars'. The accident was called 'taking a header'."
+              },
+              {
+                "questionNumber": 6,
+                "promptText": "",
+                "correctAnswers": [
+                  "chain"
+                ],
+                "evidence": "a chain that transferred power from the pedals to the rear wheel",
+                "explanation": "Paraphrase: 'drives the back wheel' = 'transferred power from the pedals to the rear wheel'.\nTrap: 'gearing' decided how far the bicycle travelled with each turn, but the part that drives the wheel is the chain."
+              }
+            ]
+          },
+          {
+            "category": "TFNG",
+            "questions": [
+              {
+                "questionNumber": 7,
+                "promptText": "There is clear evidence that Drais designed his machine because horses were in short supply.",
+                "correctAnswers": [
+                  "FALSE"
+                ],
+                "evidence": "although there is no firm evidence that this was what he had in mind",
+                "explanation": "The passage says some historians have 'suggested' a link with the shortage of horses after the 1816 harvests, but 'there is no firm evidence' for it. 'Clear evidence' contradicts 'no firm evidence', so the answer is FALSE, not NOT GIVEN."
+              },
+              {
+                "questionNumber": 8,
+                "promptText": "The fashion for running machines lasted only a short time.",
+                "correctAnswers": [
+                  "TRUE"
+                ],
+                "evidence": "But the craze faded within a few years.",
+                "explanation": "Paraphrase: 'fashion' = 'craze'; 'lasted only a short time' = 'faded within a few years'. The paragraph also opens by calling the machine 'briefly fashionable'."
+              },
+              {
+                "questionNumber": 9,
+                "promptText": "Pierre Michaux produced more velocipedes than any other manufacturer in Paris.",
+                "correctAnswers": [
+                  "NOT GIVEN"
+                ],
+                "evidence": "a Paris blacksmith called Pierre Michaux and a young mechanic called Pierre Lallement have both been named as the inventor",
+                "explanation": "Michaux is mentioned only as one of two possible inventors of the pedal. The passage says nothing about how many velocipedes he or anyone else made, so there is no information to agree or disagree with."
+              },
+              {
+                "questionNumber": 10,
+                "promptText": "On a high-wheeler, a larger front wheel meant the machine went further with each turn of the pedals.",
+                "correctAnswers": [
+                  "TRUE"
+                ],
+                "evidence": "Makers soon realised that a bigger front wheel would carry the rider further with each stroke",
+                "explanation": "Paraphrase: 'a larger front wheel' = 'a bigger front wheel'; 'each turn of the pedals' = 'each stroke'. The sentence before explains why: each turn of the pedals turned the front wheel exactly once."
+              },
+              {
+                "questionNumber": 11,
+                "promptText": "The name 'penny-farthing' was in use when high-wheelers were first made.",
+                "correctAnswers": [
+                  "FALSE"
+                ],
+                "evidence": "known later, after two British coins of very different sizes, as 'penny-farthings'",
+                "explanation": "The machines were only 'known later' as penny-farthings, so the name was not used when they first appeared. The statement contradicts the passage."
+              },
+              {
+                "questionNumber": 12,
+                "promptText": "Dunlop was the first person to receive a patent for an air-filled tyre.",
+                "correctAnswers": [
+                  "FALSE"
+                ],
+                "evidence": "An earlier patent for a pneumatic tyre, granted to Robert William Thomson in the 1840s, had been largely forgotten",
+                "explanation": "Paraphrase: 'air-filled tyre' = 'pneumatic tyre'. Thomson received a patent 'earlier', in the 1840s, so Dunlop was not the first.\nTrap: Dunlop's tyre became the standard one, but that is not the same as being first."
+              },
+              {
+                "questionNumber": 13,
+                "promptText": "Susan B. Anthony regularly rode a bicycle herself.",
+                "correctAnswers": [
+                  "NOT GIVEN"
+                ],
+                "evidence": "Susan B. Anthony told a newspaper that the bicycle had 'done more to emancipate women than anything else in the world'",
+                "explanation": "The passage reports only what Anthony said about the bicycle's effect on women. It does not say whether she rode one, so this cannot be checked. Don't use your own knowledge or assumptions."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionNumber": 2,
+        "title": "Why cities run hot",
+        "passageHtml": "<p><strong>A</strong> On summer evenings, people travelling out of a large city towards the suburbs often notice that the air becomes cooler as they go. The effect is not imagined. As early as the 1810s, Luke Howard, a London chemist with a passion for the weather who is better remembered today for giving clouds the names still used by meteorologists, compared the temperatures he recorded outside the city with readings taken in central London. He found that the centre was consistently warmer, and that the difference was greatest at night. Today the phenomenon is known as the urban heat island, and it has since been measured in cities on every inhabited continent.</p><p><strong>B</strong> The main cause lies in the materials from which cities are built. Asphalt, concrete, brick and dark roofing absorb a large proportion of the sunlight that falls on them and store that energy as heat. A field or a forest reflects rather more sunlight, but the more important difference is that plants release water vapour through their leaves, and the evaporation of this water cools the air around them, in much the same way that sweating cools the human body. In a city centre, where most of the ground is sealed under hard surfaces, far less moisture is available, so far less of this natural cooling can take place.</p><p><strong>C</strong> The heat absorbed during the day is released slowly after sunset, which is why the gap between city and countryside tends to be widest at night. The form of the city also plays a part. In narrow streets lined with tall buildings, much of the heat given off by the road and the lower walls is absorbed by the buildings opposite instead of escaping to the open sky. The buildings also slow the wind that might otherwise carry the warm air away. Climate scientists sometimes describe such streets as 'urban canyons'.</p><p><strong>D</strong> Cities generate heat of their own as well. Vehicle engines, factories and the air-conditioning units that keep offices and homes comfortable all release waste heat into the streets. This sets up an unfortunate cycle. As temperatures rise, so does the demand for air conditioning, and the hot air pumped out of buildings adds further to the warming outside. Where the extra electricity comes from power stations that burn coal or gas, the cycle also adds to the greenhouse gases that are making heatwaves more frequent in the first place.</p><p><strong>E</strong> The consequences for health can be serious. When temperatures stay high overnight, the body has no chance to recover from the heat of the day, and elderly people, young children and those with heart or lung conditions are particularly at risk. During the European heatwave of 2003, which is estimated to have caused more than 70,000 deaths across the continent, the death rate rose especially sharply in Paris, where temperatures barely fell at night. Nor is the burden shared equally within a city. A 2020 study of 108 urban areas in the United States found that neighbourhoods which had been marked as poor investment risks by a government agency in the 1930s now had surface temperatures that were, on average, around 2.6°C higher than those of other districts, largely because they had fewer trees and more paved ground.</p><p><strong>F</strong> Because the causes are well understood, so are many of the remedies. One of the simplest is to change the colour of the city. Roofs coated with white or reflective materials, known as 'cool roofs', can stay many degrees cooler than dark ones in strong sunshine, which reduces the amount of heat passed into the rooms below. Some cities have also tried lighter-coloured road surfaces, although critics point out that reflected sunlight can make streets uncomfortably bright for pedestrians and may warm the walls of nearby buildings. Green roofs, covered with grasses or other low-growing plants, take a different approach: they shade the building and cool the air through evaporation, and they also hold rainwater that would otherwise pour straight into the drains.</p><p><strong>G</strong> Trees, however, are widely considered the most valuable single measure, since they provide both shade and evaporative cooling. In Medellín, Colombia, the city authorities created a network of around 30 'green corridors' along roads and streams from 2016 onwards, planting thousands of trees and smaller plants. Officials reported that temperatures in some of the corridors fell by about two degrees, and the scheme won an international award in 2019. But trees take years to grow, and they need space, water and regular care. For this reason, planners increasingly argue that no single solution will be enough. The cities that cope best with rising temperatures are likely to be those that combine several measures and direct them first to the neighbourhoods where people are most at risk.</p>",
+        "questionGroups": [
+          {
+            "category": "MATCHING_HEADINGS",
+            "title": "List of Headings",
+            "options": [
+              "i. A cycle that makes the problem worse",
+              "ii. Measuring city heat from space",
+              "iii. A long-recognised effect",
+              "iv. An unequal burden",
+              "v. Hard surfaces versus vegetation",
+              "vi. Altering roofs and roads",
+              "vii. The rising cost of cooling buildings",
+              "viii. Why warmth lingers in city streets",
+              "ix. A favoured approach and its limitations",
+              "x. Limiting the size of cities"
+            ],
+            "questions": [
+              {
+                "questionNumber": 14,
+                "promptText": "Paragraph A",
+                "correctAnswers": [
+                  "iii"
+                ],
+                "evidence": "As early as the 1810s, Luke Howard",
+                "explanation": "Paragraph A shows that the city–countryside difference was first recorded by Luke Howard in the 1810s, and has 'since been measured' everywhere. 'Long-recognised' paraphrases 'as early as the 1810s'.\nTrap: ii. The paragraph is about measuring temperature, but not from space."
+              },
+              {
+                "questionNumber": 15,
+                "promptText": "Paragraph B",
+                "correctAnswers": [
+                  "v"
+                ],
+                "evidence": "The main cause lies in the materials from which cities are built.",
+                "explanation": "Paragraph B contrasts city materials (asphalt, concrete, brick) that store heat with plants that cool the air through evaporation: hard surfaces versus vegetation."
+              },
+              {
+                "questionNumber": 16,
+                "promptText": "Paragraph C",
+                "correctAnswers": [
+                  "viii"
+                ],
+                "evidence": "The heat absorbed during the day is released slowly after sunset",
+                "explanation": "Paragraph C explains why heat stays in the city: it is released slowly at night, absorbed by the buildings opposite, and not carried away by the wind. 'Lingers' = stays."
+              },
+              {
+                "questionNumber": 17,
+                "promptText": "Paragraph D",
+                "correctAnswers": [
+                  "i"
+                ],
+                "evidence": "This sets up an unfortunate cycle.",
+                "explanation": "Paragraph D describes a cycle: heat increases the use of air conditioning, which adds more heat.\nTrap: vii. Air conditioning is mentioned, but the paragraph says nothing about its cost."
+              },
+              {
+                "questionNumber": 18,
+                "promptText": "Paragraph E",
+                "correctAnswers": [
+                  "iv"
+                ],
+                "evidence": "Nor is the burden shared equally within a city.",
+                "explanation": "Paragraph E is about who suffers most: elderly people, young children and the sick, and poorer neighbourhoods that are hotter. 'Unequal burden' = 'the burden is not shared equally'."
+              },
+              {
+                "questionNumber": 19,
+                "promptText": "Paragraph F",
+                "correctAnswers": [
+                  "vi"
+                ],
+                "evidence": "One of the simplest is to change the colour of the city.",
+                "explanation": "Paragraph F covers cool roofs, lighter road surfaces and green roofs: changes to roofs and roads."
+              },
+              {
+                "questionNumber": 20,
+                "promptText": "Paragraph G",
+                "correctAnswers": [
+                  "ix"
+                ],
+                "evidence": "Trees, however, are widely considered the most valuable single measure",
+                "explanation": "'A favoured approach' = trees, 'widely considered the most valuable single measure'. 'Its limitations' = trees 'take years to grow' and need 'space, water and regular care'."
+              }
+            ]
+          },
+          {
+            "category": "SUMMARY_WORD_LIST",
+            "title": "Why cities are warmer than the countryside",
+            "options": [
+              "A. shade",
+              "B. moisture",
+              "C. traffic",
+              "D. heat",
+              "E. wind",
+              "F. rain",
+              "G. evaporation",
+              "H. light",
+              "I. pollution"
+            ],
+            "layout": {
+              "kind": "summary",
+              "paragraphs": [
+                "Building materials such as asphalt and concrete take in much of the sunlight that reaches them and keep this energy in the form of {{21}}. In the countryside, plants give off water through their leaves, and the {{22}} of this water lowers the temperature of the air nearby. In city centres, by contrast, there is little {{23}} because the ground is mostly covered. After dark, the stored warmth is released, but tall buildings absorb much of it, and they also reduce the {{24}} that could carry warm air out of the streets."
+              ]
+            },
+            "questions": [
+              {
+                "questionNumber": 21,
+                "promptText": "",
+                "correctAnswers": [
+                  "D"
+                ],
+                "evidence": "store that energy as heat",
+                "explanation": "Paraphrase: 'keep this energy in the form of' = 'store that energy as'.\nTrap: H (light). The materials absorb sunlight, but what they store is heat."
+              },
+              {
+                "questionNumber": 22,
+                "promptText": "",
+                "correctAnswers": [
+                  "G"
+                ],
+                "evidence": "the evaporation of this water cools the air around them",
+                "explanation": "Paraphrase: 'lowers the temperature of the air nearby' = 'cools the air around them'.\nTrap: A (shade). Trees give shade (paragraph G), but in paragraph B the cooling comes from evaporation."
+              },
+              {
+                "questionNumber": 23,
+                "promptText": "",
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "far less moisture is available",
+                "explanation": "Paraphrase: 'the ground is mostly covered' = 'most of the ground is sealed under hard surfaces'; 'there is little' = 'far less … is available'.\nTrap: F (rain). Rain is not mentioned here."
+              },
+              {
+                "questionNumber": 24,
+                "promptText": "",
+                "correctAnswers": [
+                  "E"
+                ],
+                "evidence": "The buildings also slow the wind that might otherwise carry the warm air away.",
+                "explanation": "Paraphrase: 'reduce' = 'slow'; 'carry warm air out of the streets' = 'carry the warm air away'.\nTrap: C (traffic). Vehicles add heat (paragraph D); they do not remove it."
+              }
+            ]
+          },
+          {
+            "category": "MCQ_MULTIPLE",
+            "prompt": "Which TWO drawbacks of ways of cooling cities are mentioned in the passage?",
+            "options": [
+              "A. Reflective road surfaces can produce uncomfortable glare.",
+              "B. Cool roofs are expensive to keep clean.",
+              "C. Trees do not become fully effective for a long time.",
+              "D. Green roofs can let water leak into buildings.",
+              "E. Reflective coatings wear away within a few years."
+            ],
+            "questions": [
+              {
+                "questionNumber": 25,
+                "promptText": "",
+                "correctAnswers": [
+                  "A",
+                  "C"
+                ],
+                "evidence": "reflected sunlight can make streets uncomfortably bright for pedestrians",
+                "explanation": "A: 'uncomfortable glare' = 'uncomfortably bright for pedestrians' (paragraph F).\nC: 'do not become fully effective for a long time' = 'trees take years to grow' (paragraph G).\nB, D and E are not mentioned. Green roofs are said to hold rainwater, not to leak it."
+              },
+              {
+                "questionNumber": 26,
+                "promptText": "",
+                "correctAnswers": [
+                  "A",
+                  "C"
+                ],
+                "evidence": "But trees take years to grow",
+                "explanation": "A: 'uncomfortable glare' = 'uncomfortably bright for pedestrians' (paragraph F).\nC: 'do not become fully effective for a long time' = 'trees take years to grow' (paragraph G).\nB, D and E are not mentioned. Green roofs are said to hold rainwater, not to leak it."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionNumber": 3,
+        "title": "The uses of boredom",
+        "passageHtml": "<p>Few emotions have a worse reputation than boredom. It is associated with idleness, with dull jobs and long journeys, and, in children, with the complaint that there is 'nothing to do'. For most of the twentieth century it attracted little scientific interest: it seemed too trivial, and too vague, to be worth studying. That has changed. Over the past two decades, psychologists and neuroscientists have begun to treat boredom as a subject in its own right, and the picture that is emerging is more complicated, and in some ways more interesting, than its reputation would suggest.</p><p>One early difficulty was simply agreeing on what boredom is. In 2012 a team led by John Eastwood, a psychologist at York University in Toronto, proposed a definition that has since been widely adopted: boredom is 'the aversive experience of wanting, but being unable, to engage in satisfying activity'. The definition is useful because it separates boredom from states with which it is often confused. A person lying on a beach with nothing to do is not necessarily bored; what matters is whether they want to be occupied and cannot find anything that holds their attention. Eastwood's group located the problem in attention itself: we are bored when our minds fail to engage with the world around us, and we are aware of that failure.</p><p>Just how unpleasant the experience can be was demonstrated by an experiment published in 2014 by Timothy Wilson and his colleagues at the University of Virginia. Volunteers were asked to sit alone in a bare room for between six and fifteen minutes with nothing to do except think. Most reported that they did not enjoy it. In one version of the study, participants could press a button that gave them a mild electric shock, even though they had earlier said that they would pay money to avoid being shocked. Two-thirds of the men and a quarter of the women shocked themselves at least once rather than sit quietly with their thoughts. One man pressed the button 190 times.</p><p>Results like these have encouraged researchers to think of boredom as a signal rather than a fault. According to James Danckert, a cognitive neuroscientist at the University of Waterloo in Canada, boredom works in a similar way to pain or hunger: it is unpleasant precisely so that we will act on it. Just as hunger prompts us to look for food, boredom tells us that what we are doing is no longer worth our while and pushes us to find something better. On this view, the feeling itself is neither good nor bad; what matters is how we respond. Someone who reacts by starting a new project is using the signal well. Someone who reacts by eating out of habit, gambling or seeking thrills for their own sake is not, and studies have linked a tendency to become bored easily with a range of such behaviours.</p><p>There is less agreement about what sets the signal off. Erin Westgate, a social psychologist who worked with Wilson in Virginia, has argued that attention is only part of the story. In the model she developed with him, an activity becomes boring when it fails in one of two ways: when we cannot keep our attention on it, because it is too easy or too difficult for us, or when it seems to lack meaning. The second point helps to explain why some people happily spend hours on activities that others find tedious, such as repairing an old car, and why even an absorbing task can feel dull if we can see no reason for doing it.</p><p>The most widely reported claim about boredom, however, concerns creativity. In a 2014 study, the British psychologists Sandi Mann and Rebekah Cadman asked one group of participants to spend fifteen minutes copying numbers out of a telephone directory. Afterwards, these participants were asked to think of as many uses as they could for a pair of plastic cups, and they came up with more ideas than a group that had not done the copying. In a second experiment, a group that only read the numbers, rather than writing them out, did better still. The researchers suggested that the duller task left more room for the mind to wander, and that daydreaming may be what links boredom to creative thought.</p><p>It would be easy to conclude from this that boredom is good for us, and some popular writers have done just that, urging parents to leave children to entertain themselves and adults to put away their phones. Yet the evidence does not support such a confident conclusion. Experiments of this kind involve fairly small groups of people performing artificial tasks for short periods, and the effects they find are modest. More importantly, they show that boredom can be followed by creative thinking, not that it reliably produces it. For every bored person who comes up with a new idea, there may be many more who simply reach for a snack.</p><p>What does seem clear is that the opportunity to be bored is becoming rarer. With a smartphone in their pocket, few people now need to experience even a minute of empty time, whether they are waiting for a bus or standing in a queue. Whether this matters is still uncertain, since there have been very few long-term studies. But if boredom really is a signal, the habit of silencing it the moment it appears deserves more attention than it has received. The danger is not that we will lose some mysterious source of creativity, but that a warning which is always switched off can no longer tell us anything about the way we are living.</p>",
+        "questionGroups": [
+          {
+            "category": "MCQ_SINGLE",
+            "questions": [
+              {
+                "questionNumber": 27,
+                "promptText": "According to the first paragraph, why did scientists pay little attention to boredom in the past?",
+                "options": [
+                  "A. It seemed too unimportant and too poorly defined.",
+                  "B. It was regarded mainly as a problem of childhood.",
+                  "C. It was difficult to produce in a laboratory.",
+                  "D. It was thought to be the result of laziness."
+                ],
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "it seemed too trivial, and too vague, to be worth studying",
+                "explanation": "Paraphrase: 'too unimportant' = 'too trivial'; 'too poorly defined' = 'too vague'.\nWhy not B or D: children and idleness are part of boredom's reputation, not the reason scientists ignored it. C is not mentioned."
+              },
+              {
+                "questionNumber": 28,
+                "promptText": "What does the writer say about Eastwood's definition of boredom?",
+                "options": [
+                  "A. It has been criticised by other researchers.",
+                  "B. It applies mainly to people with dull jobs.",
+                  "C. It distinguishes boredom from simply having nothing to do.",
+                  "D. It was based on a study of people on holiday."
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "The definition is useful because it separates boredom from states with which it is often confused.",
+                "explanation": "The definition 'separates boredom from states with which it is often confused': a person on a beach with nothing to do is not necessarily bored.\nWhy not A: the definition 'has since been widely adopted'. Why not D: the beach is only an example, not a study."
+              },
+              {
+                "questionNumber": 29,
+                "promptText": "In the University of Virginia experiment, the participants who gave themselves an electric shock",
+                "options": [
+                  "A. had been told that the shock would be very painful.",
+                  "B. had all been in the room for fifteen minutes.",
+                  "C. wanted to bring the experiment to an end.",
+                  "D. had previously said they would pay to avoid one."
+                ],
+                "correctAnswers": [
+                  "D"
+                ],
+                "evidence": "even though they had earlier said that they would pay money to avoid being shocked",
+                "explanation": "Paraphrase: 'previously' = 'earlier'; 'pay to avoid one' = 'pay money to avoid being shocked'.\nWhy not A: the shock was 'mild'. Why not B: the time was 'between six and fifteen minutes'. C is not mentioned."
+              },
+              {
+                "questionNumber": 30,
+                "promptText": "The writer mentions hunger in the fourth paragraph in order to",
+                "options": [
+                  "A. show that boredom is a physical rather than a mental state.",
+                  "B. suggest that bored people often eat too much.",
+                  "C. explain how boredom may make people change what they are doing.",
+                  "D. compare how strong different unpleasant feelings are."
+                ],
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "Just as hunger prompts us to look for food, boredom tells us that what we are doing is no longer worth our while and pushes us to find something better.",
+                "explanation": "Hunger is an analogy: just as hunger makes us look for food, boredom 'pushes us to find something better'.\nTrap: B. Eating out of habit is mentioned later as one bad response to boredom, not as the reason for the comparison."
+              }
+            ]
+          },
+          {
+            "category": "YNNG",
+            "questions": [
+              {
+                "questionNumber": 31,
+                "promptText": "People who enjoy repairing cars are less likely than others to become bored.",
+                "correctAnswers": [
+                  "NOT GIVEN"
+                ],
+                "evidence": "some people happily spend hours on activities that others find tedious, such as repairing an old car",
+                "explanation": "Repairing a car is only an example of a task that is meaningful to some people and tedious to others. The writer says nothing about whether these people are less easily bored in general."
+              },
+              {
+                "questionNumber": 32,
+                "promptText": "Some popular writers have exaggerated the benefits of boredom.",
+                "correctAnswers": [
+                  "YES"
+                ],
+                "evidence": "Yet the evidence does not support such a confident conclusion.",
+                "explanation": "Popular writers concluded that 'boredom is good for us', and the writer says the evidence 'does not support such a confident conclusion'. That agrees with 'exaggerated the benefits'."
+              },
+              {
+                "questionNumber": 33,
+                "promptText": "Studies such as Mann's prove that boredom leads to creative thinking.",
+                "correctAnswers": [
+                  "NO"
+                ],
+                "evidence": "they show that boredom can be followed by creative thinking, not that it reliably produces it",
+                "explanation": "The writer says the studies show boredom 'can be followed by' creativity, 'not that it reliably produces it'. 'Prove that boredom leads to' contradicts this."
+              },
+              {
+                "questionNumber": 34,
+                "promptText": "Smartphones have made it less common for people to experience boredom.",
+                "correctAnswers": [
+                  "YES"
+                ],
+                "evidence": "the opportunity to be bored is becoming rarer",
+                "explanation": "Paraphrase: 'less common' = 'becoming rarer'. The writer links this directly to phones: 'with a smartphone in their pocket, few people now need to experience even a minute of empty time'."
+              },
+              {
+                "questionNumber": 35,
+                "promptText": "Researchers have shown that losing the experience of boredom is harmful.",
+                "correctAnswers": [
+                  "NO"
+                ],
+                "evidence": "Whether this matters is still uncertain, since there have been very few long-term studies.",
+                "explanation": "The writer says it is 'still uncertain' whether having less boredom matters. A claim that harm has been shown contradicts this.\nTrap: the writer worries about silencing boredom, but presents that as a concern, not a proven result."
+              }
+            ]
+          },
+          {
+            "category": "MATCHING_FEATURES",
+            "title": "List of Researchers",
+            "instructions": "Look at the following statements (Questions 36–40) and the list of researchers below.\nMatch each statement with the correct researcher, **A–E**.\nChoose the correct letter, **A–E**.\n**NB** You may use any letter more than once.",
+            "options": [
+              "A. John Eastwood",
+              "B. Timothy Wilson",
+              "C. James Danckert",
+              "D. Erin Westgate",
+              "E. Sandi Mann and Rebekah Cadman"
+            ],
+            "optionsReusable": true,
+            "questions": [
+              {
+                "questionNumber": 36,
+                "promptText": "Letting the mind wander may explain why boredom is sometimes followed by new ideas.",
+                "correctAnswers": [
+                  "E"
+                ],
+                "evidence": "daydreaming may be what links boredom to creative thought",
+                "explanation": "Paraphrase: 'letting the mind wander' = 'daydreaming'; 'new ideas' = 'creative thought'. This was Mann and Cadman's suggestion after their phone-directory experiments."
+              },
+              {
+                "questionNumber": 37,
+                "promptText": "A task may be boring because it does not seem to have any purpose.",
+                "correctAnswers": [
+                  "D"
+                ],
+                "evidence": "or when it seems to lack meaning",
+                "explanation": "Westgate's model says an activity is boring when we cannot keep our attention on it 'or when it seems to lack meaning'. 'Does not seem to have any purpose' = 'seems to lack meaning'.\nTrap: A. Eastwood also discusses boredom, but his group 'located the problem in attention itself'."
+              },
+              {
+                "questionNumber": 38,
+                "promptText": "Many people dislike being left alone with nothing to do but think.",
+                "correctAnswers": [
+                  "B"
+                ],
+                "evidence": "Most reported that they did not enjoy it.",
+                "explanation": "In Wilson's experiment, volunteers sat alone 'with nothing to do except think', and most 'did not enjoy it'."
+              },
+              {
+                "questionNumber": 39,
+                "promptText": "Boredom is meant to feel unpleasant so that people will do something about it.",
+                "correctAnswers": [
+                  "C"
+                ],
+                "evidence": "it is unpleasant precisely so that we will act on it",
+                "explanation": "Paraphrase: 'do something about it' = 'act on it'. Danckert compares boredom to pain and hunger, which are also unpleasant so that we respond to them."
+              },
+              {
+                "questionNumber": 40,
+                "promptText": "Being bored involves wanting to be busy but being unable to find anything satisfying to do.",
+                "correctAnswers": [
+                  "A"
+                ],
+                "evidence": "the aversive experience of wanting, but being unable, to engage in satisfying activity",
+                "explanation": "This paraphrases the definition proposed by Eastwood's team: 'wanting, but being unable, to engage in satisfying activity'."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

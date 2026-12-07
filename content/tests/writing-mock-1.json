@@ -1,0 +1,58 @@
+{
+  "id": "b2222222-2222-2222-2222-222222222222",
+  "title": "Academic Writing Mock Test 1",
+  "testCategory": "full_mock",
+  "moduleType": "writing",
+  "isPremium": false,
+  "audioUrl": null,
+  "content": {
+    "tasks": [
+      {
+        "taskNumber": 1,
+        "type": "bar_chart",
+        "promptText": "The bar chart below shows the percentage of households with access to the internet in five countries in 2005 and 2015.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words.",
+        "visual": {
+          "kind": "bar",
+          "title": "Households with internet access, 2005 and 2015",
+          "unit": "%",
+          "max": 100,
+          "categories": [
+            "USA",
+            "UK",
+            "Japan",
+            "Brazil",
+            "Nigeria"
+          ],
+          "series": [
+            {
+              "name": "2005",
+              "values": [
+                60,
+                55,
+                65,
+                20,
+                5
+              ]
+            },
+            {
+              "name": "2015",
+              "values": [
+                85,
+                90,
+                93,
+                58,
+                35
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "taskNumber": 2,
+        "type": "essay",
+        "essayType": "discussion",
+        "promptText": "Write about the following topic:\n\nSome people believe that universities should focus on providing academic skills and theoretical knowledge, while others think they should prepare students for employment.\n\nDiscuss both these views and give your own opinion.\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    ]
+  }
+}

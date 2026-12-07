@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { ExamResultsClient, type AttemptRecord } from '@/components/exam/ExamResultsClient';
 import { isAnswerKeyTrusted, normalizeTestContent } from '@/lib/test-content';
-import { buildReviewItems, type ReviewItem } from '@/lib/test-marking';
+import { buildReviewItems, buildReviewSources, type ReviewItem, type ReviewSource } from '@/lib/test-marking';
 
 async function ExamResultsServer({
   params,
@@ -62,6 +62,7 @@ async function ExamResultsServer({
   const attempt = attemptData as AttemptRecord;
   let testTitle: string | null = null;
   let reviewItems: ReviewItem[] = [];
+  let reviewSources: ReviewSource[] = [];
   let readingVariant: ReadingVariant = 'academic';
   let answerKeyWithdrawn = false;
 
@@ -83,6 +84,7 @@ async function ExamResultsServer({
         });
         readingVariant = exam.readingVariant;
         reviewItems = buildReviewItems(exam, attempt.user_answers_json ?? {});
+        reviewSources = buildReviewSources(exam);
       }
     }
   } catch (err) {
@@ -94,6 +96,7 @@ async function ExamResultsServer({
       attempt={attempt}
       testTitle={testTitle}
       reviewItems={reviewItems}
+      reviewSources={reviewSources}
       readingVariant={readingVariant}
       answerKeyWithdrawn={answerKeyWithdrawn}
     />

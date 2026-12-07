@@ -20,6 +20,8 @@ import { InsperaHeader } from '@/components/exam/InsperaHeader';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { SplitPaneLayout } from '@/components/exam/SplitPaneLayout';
 import { ExamSessionConflict } from '@/components/exam/ExamSessionConflict';
+import { Task1Chart } from '@/components/exam/Task1Chart';
+import { getWritingTask, parseTask1Visual, type Task1Visual } from '@/lib/writing-content';
 import {
   INSPERA_CONTRAST_THEMES,
   INSPERA_TEXT_SIZES,
@@ -56,7 +58,7 @@ interface WritingPromptData {
     title: string;
     prompt: string;
     imageUrl?: string;
-    chartType?: string;
+    visual?: Task1Visual;
     imageDescription?: string;
     minWords: number;
   };
@@ -69,13 +71,11 @@ interface WritingPromptData {
 }
 
 interface RawWritingTask {
-  taskNumber?: number;
   title?: string;
   promptText?: string;
   prompt?: string;
   imageUrl?: string;
-  type?: string;
-  chartType?: string;
+  visual?: unknown;
   imageDescription?: string;
   minWords?: number;
 }
@@ -88,23 +88,22 @@ interface WritingTaskResult {
 
 type GradeOutcome = 'graded' | 'limit';
 
-/** The built-in bar chart only belongs to the internet-access prompt. */
-function isInternetAccessPrompt(prompt: string): boolean {
-  return /households with access to the internet/i.test(prompt);
-}
-
-interface RawWritingContentJson {
-  tasks?: RawWritingTask[];
-  task1?: RawWritingTask;
-  task2?: RawWritingTask;
-}
-
 const DEFAULT_PROMPTS: WritingPromptData = {
   task1: {
     title: 'Task 1: Academic Report',
     prompt:
       'The bar chart below shows the percentage of households with access to the internet in five countries in 2005 and 2015.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words.',
-    chartType: 'bar_chart',
+    visual: {
+      kind: 'bar',
+      title: 'Households with internet access, 2005 and 2015',
+      unit: '%',
+      max: 100,
+      categories: ['USA', 'UK', 'Japan', 'Brazil', 'Nigeria'],
+      series: [
+        { name: '2005', values: [60, 55, 65, 20, 5] },
+        { name: '2015', values: [85, 90, 93, 58, 35] },
+      ],
+    },
     minWords: 150,
   },
   task2: {
@@ -120,79 +119,6 @@ function getWordCount(text: string): number {
   if (!trimmed) return 0;
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
-
-const InternetAccessBarChart = React.memo(function InternetAccessBarChart() {
-  const chartData = [
-    { country: 'USA', val2005: 60, val2015: 85 },
-    { country: 'UK', val2005: 55, val2015: 90 },
-    { country: 'Japan', val2005: 65, val2015: 93 },
-    { country: 'Brazil', val2005: 20, val2015: 58 },
-    { country: 'Nigeria', val2005: 5, val2015: 35 },
-  ];
-
-  return (
-    <div className="mt-4 rounded-[4px] border border-[#cfd5de] bg-white p-4 sm:p-5 text-[#111827]">
-      <div className="mb-4 text-center">
-        <h4 className="font-bold text-xs sm:text-sm md:text-base text-[#111827] tracking-tight">
-          Percentage of Households with Internet Access (2005 vs 2015)
-        </h4>
-      </div>
-
-      <div className="flex justify-center gap-6 mb-4 text-xs font-semibold">
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-xs bg-[#0052cc]" />
-          <span className="text-[#374151]">2005</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-xs bg-emerald-600" />
-          <span className="text-[#374151]">2015</span>
-        </div>
-      </div>
-
-      <div className="relative pt-6 pb-2 border-b-2 border-l-2 border-[#9ca3af]">
-        <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-25">
-          <div className="border-b border-[#9ca3af] w-full" />
-          <div className="border-b border-[#9ca3af] w-full" />
-          <div className="border-b border-[#9ca3af] w-full" />
-          <div className="border-b border-[#9ca3af] w-full" />
-          <div className="border-b border-[#9ca3af] w-full" />
-        </div>
-
-        <div className="relative grid grid-cols-5 gap-1.5 sm:gap-4 items-end h-44 sm:h-52 px-1 sm:px-2 z-10">
-          {chartData.map((item) => (
-            <div key={item.country} className="flex flex-col items-center h-full justify-end">
-              <div className="flex items-end justify-center gap-1 sm:gap-1.5 w-full h-full">
-                <div className="flex flex-col items-center flex-1 max-w-6.5 h-full justify-end">
-                  <span className="text-[9px] sm:text-[10px] font-bold tabular-nums text-[#0052cc] mb-0.5">
-                    {item.val2005}%
-                  </span>
-                  <div
-                    className="w-full bg-[#0052cc] rounded-t-xs transition-all duration-300"
-                    style={{ height: `${item.val2005}%` }}
-                    title={`2005: ${item.val2005}%`}
-                  />
-                </div>
-                <div className="flex flex-col items-center flex-1 max-w-6.5 h-full justify-end">
-                  <span className="text-[9px] sm:text-[10px] font-bold tabular-nums text-emerald-700 mb-0.5">
-                    {item.val2015}%
-                  </span>
-                  <div
-                    className="w-full bg-emerald-600 rounded-t-xs transition-all duration-300"
-                    style={{ height: `${item.val2015}%` }}
-                    title={`2015: ${item.val2015}%`}
-                  />
-                </div>
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold text-[#1f2937] mt-2 truncate w-full text-center">
-                {item.country}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-});
 
 const TaskDraftIndicator = React.memo(function TaskDraftIndicator({
   taskNumber,
@@ -480,20 +406,15 @@ function WritingExamContent() {
             setTestTitle(data.title);
           }
 
-          const c = data.content_json as RawWritingContentJson | null | undefined;
-          const t1 = Array.isArray(c?.tasks)
-            ? c.tasks.find((t) => t.taskNumber === 1) || c.tasks[0]
-            : c?.task1;
-          const t2 = Array.isArray(c?.tasks)
-            ? c.tasks.find((t) => t.taskNumber === 2) || c.tasks[1]
-            : c?.task2;
+          const t1 = getWritingTask(data.content_json, 1) as RawWritingTask | null;
+          const t2 = getWritingTask(data.content_json, 2) as RawWritingTask | null;
 
           setPrompts({
             task1: {
               title: t1?.title || DEFAULT_PROMPTS.task1.title,
               prompt: t1?.promptText || t1?.prompt || DEFAULT_PROMPTS.task1.prompt,
               imageUrl: t1?.imageUrl,
-              chartType: t1?.type || t1?.chartType || 'bar_chart',
+              visual: parseTask1Visual(t1?.visual) ?? undefined,
               imageDescription: t1?.imageDescription,
               minWords: t1?.minWords || 150,
             },
@@ -791,8 +712,8 @@ function WritingExamContent() {
               className="w-full max-h-80 h-auto object-contain"
             />
           </div>
-        ) : activeTask === 1 && isInternetAccessPrompt(prompts.task1.prompt) ? (
-          <InternetAccessBarChart />
+        ) : activeTask === 1 && prompts.task1.visual ? (
+          <Task1Chart visual={prompts.task1.visual} />
         ) : activeTask === 1 && prompts.task1.imageDescription ? (
           <p className={`text-xs ${theme.mutedText}`}>
             <strong>Visual data:</strong> {prompts.task1.imageDescription}

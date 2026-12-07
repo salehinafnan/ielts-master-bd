@@ -3,6 +3,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AISpeakingEvaluation } from '@/lib/types';
+import {
+  normalizeSpeakingContent,
+  type SpeakingTestContent,
+  type SpeakingTurn,
+} from '@/lib/speaking-content';
 import { MobileExamWarning } from '@/components/exam/MobileExamWarning';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
@@ -34,6 +39,7 @@ type SpeakingPhase =
   | 'PART_1'
   | 'PART_2_PREP'
   | 'PART_2_SPEAK'
+  | 'PART_2_ROUNDING'
   | 'PART_3'
   | 'COMPLETED';
 
@@ -42,24 +48,6 @@ interface SpokenSegment {
   question: string;
   response: string;
   audioUrl?: string;
-}
-
-interface SpeakingContent {
-  part1: {
-    topic: string;
-    questions: string[];
-  };
-  part2: {
-    topic: string;
-    cueCard: {
-      title: string;
-      prompts: string[];
-    };
-  };
-  part3: {
-    topic: string;
-    questions: string[];
-  };
 }
 
 interface BrowserSpeechRecognitionAlternative {
@@ -138,38 +126,53 @@ function SpeakingCountdownBadge({
   );
 }
 
-const DEFAULT_CONTENT: SpeakingContent = {
+/** Used only if the test's stored content can't be read. */
+const DEFAULT_CONTENT: SpeakingTestContent = normalizeSpeakingContent({
   part1: {
-    topic: 'Hometown & Daily Routine',
-    questions: [
-      'Where is your hometown, and what do you like most about living there?',
-      'How has your hometown developed or changed over the past few years?',
-      'Do you prefer studying or working in the early morning or at night? Why?',
-      'What kinds of leisure activities do you enjoy most on your weekends?',
+    frames: [
+      {
+        topic: 'Work or studies',
+        lead: "Let's talk about what you do.",
+        questions: ['Do you work or are you a student?', 'Why did you choose that subject or job?', 'What do you find most difficult about it?'],
+      },
+      {
+        topic: 'Mornings',
+        questions: ['Do you usually get up early?', 'What do you usually do first in the morning?', 'Have your mornings changed since you were a child?'],
+      },
+      {
+        topic: 'Parks',
+        questions: ['Is there a park near your home?', 'How often do you go to parks?', 'What do people in your city usually do in parks?'],
+      },
     ],
   },
   part2: {
-    topic: 'An Important Decision',
+    topic: 'decisions',
     cueCard: {
-      title: 'Describe a difficult decision that you made recently.',
-      prompts: [
-        'What the decision was',
-        'When and why you had to make it',
-        'What other options or choices were available to you',
-        'And explain how you felt after making this decision.',
-      ],
+      title: 'Describe a difficult decision that you made.',
+      prompts: ['what the decision was', 'when you made it', 'what choices you had', 'and explain why the decision was difficult.'],
     },
+    roundingOff: ['Are you happy with the decision now?'],
   },
   part3: {
-    topic: 'Decision Making & Society',
-    questions: [
-      'Why do you think some people find it especially difficult to make important decisions?',
-      'Should young adults always consult their family before making career choices?',
-      'How has modern artificial intelligence and data impacted personal decision-making?',
-      'In what ways do business leaders make balanced choices when under immense public pressure?',
+    topic: 'decisions',
+    themes: [
+      {
+        topic: 'Decisions in daily life',
+        questions: [
+          { text: 'What kinds of decisions do young people have to make?', followUps: ['Who should help them with these decisions?'] },
+          { text: 'Why do some people find it hard to make decisions?' },
+        ],
+      },
+      {
+        topic: 'Decisions at work',
+        questions: [
+          { text: 'Should important decisions at work be made by one person or by a group?' },
+          { text: 'How might computers help people make better decisions in the future?' },
+        ],
+      },
     ],
   },
-};
+}) as SpeakingTestContent;
 
 const emptySubscribe = () => () => {};
 
@@ -181,9 +184,15 @@ function getSpeechSupportSnapshot(): boolean {
   return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
 }
 
+/** What the examiner says for a question: the topic lead-in, then the question. */
+function turnSpeech(turn: SpeakingTurn | undefined): string {
+  if (!turn) return '';
+  return turn.lead ? `${turn.lead} ${turn.text}` : turn.text;
+}
+
 function getPhaseStageIndex(phase: SpeakingPhase): number {
   if (phase === 'PART_1') return 1;
-  if (phase === 'PART_2_PREP' || phase === 'PART_2_SPEAK') return 2;
+  if (phase === 'PART_2_PREP' || phase === 'PART_2_SPEAK' || phase === 'PART_2_ROUNDING') return 2;
   if (phase === 'PART_3') return 3;
   return 0;
 }
@@ -196,7 +205,7 @@ function SpeakingExamContent() {
   // Exam Phase State Machine
   const [phase, setPhase] = useState<SpeakingPhase>('INTRO');
   const [testTitle, setTestTitle] = useState<string>('IELTS Speaking Studio');
-  const [content, setContent] = useState<SpeakingContent | null>(null);
+  const [content, setContent] = useState<SpeakingTestContent | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmExitOpen, setConfirmExitOpen] = useState<boolean>(false);
@@ -286,12 +295,7 @@ function SpeakingExamContent() {
           setTestTitle(data.title);
         }
 
-        const parsed = data.content_json as Partial<SpeakingContent> | null | undefined;
-        setContent({
-          part1: parsed?.part1?.questions?.length ? parsed.part1 : DEFAULT_CONTENT.part1,
-          part2: parsed?.part2?.cueCard ? parsed.part2 : DEFAULT_CONTENT.part2,
-          part3: parsed?.part3?.questions?.length ? parsed.part3 : DEFAULT_CONTENT.part3,
-        });
+        setContent(normalizeSpeakingContent(data.content_json) ?? DEFAULT_CONTENT);
       } catch (err: unknown) {
         if (active) {
           setErrorMsg(
@@ -514,10 +518,12 @@ function SpeakingExamContent() {
     setSegments([]);
     setAttemptId(null);
 
-    const q1 = content.part1.questions[0];
-    speakText(`Let's start with Part 1. ${q1}`, () => {
-      startRecording();
-    });
+    speakText(
+      `In this first part, I'd like to ask you some questions about yourself. ${turnSpeech(content.part1.turns[0])}`,
+      () => {
+        startRecording();
+      }
+    );
   };
 
   const handleNextPart1Question = async () => {
@@ -525,7 +531,7 @@ function SpeakingExamContent() {
     const audioUrl = await stopRecording();
     const spokenText = getCombinedSpokenTranscript();
     setInterimTranscript('');
-    const currentQText = content.part1.questions[currentQIndex];
+    const currentQText = content.part1.turns[currentQIndex]?.text ?? '';
 
     const newSegment: SpokenSegment = {
       part: 'Part 1: Introduction & Interview',
@@ -538,16 +544,15 @@ function SpeakingExamContent() {
     setCurrentResponse('');
 
     const nextIndex = currentQIndex + 1;
-    if (nextIndex < content.part1.questions.length) {
+    if (nextIndex < content.part1.turns.length) {
       setCurrentQIndex(nextIndex);
-      const nextQText = content.part1.questions[nextIndex];
-      speakText(nextQText, () => {
+      speakText(turnSpeech(content.part1.turns[nextIndex]), () => {
         startRecording();
       });
     } else {
       setPhase('PART_2_PREP');
       speakText(
-        'Thank you. That is the end of Part 1. Now, we will move on to Part 2. You will have one minute to prepare your notes, then you will speak for two minutes.'
+        "Thank you. Now, I'm going to give you a topic, and I'd like you to talk about it for one to two minutes. Before you talk, you'll have one minute to think about what you're going to say. You can make some notes if you wish."
       );
     }
   };
@@ -579,15 +584,57 @@ function SpeakingExamContent() {
     setSegments((prev) => [...prev, newSegment]);
     setCurrentResponse('');
     setCurrentQIndex(0);
-    setPhase('PART_3');
 
-    const p3q1 = content.part3.questions[0];
+    if (content.part2.roundingOff.length > 0) {
+      setPhase('PART_2_ROUNDING');
+      speakText(`Thank you. ${content.part2.roundingOff[0]}`, () => {
+        startRecording();
+      });
+    } else {
+      startPart3('Thank you.');
+    }
+  };
+
+  /** Part 3 opens with the examiner linking back to the Part 2 topic. */
+  const startPart3 = (opening: string) => {
+    if (!content) return;
+    setCurrentQIndex(0);
+    setPhase('PART_3');
+    const topic = content.part2.topic ? content.part2.topic.toLowerCase() : 'this topic';
     speakText(
-      `Thank you. We have been discussing ${content.part2.topic.toLowerCase()}, and I would now like to ask you some more general questions related to this in Part 3. ${p3q1}`,
+      `${opening} We've been talking about ${topic}, and I'd like to discuss with you some more general questions related to this. ${turnSpeech(content.part3.turns[0])}`,
       () => {
         startRecording();
       }
     );
+  };
+
+  const handleNextRoundingOff = async () => {
+    if (!content) return;
+    const audioUrl = await stopRecording();
+    const spokenText = getCombinedSpokenTranscript();
+    setInterimTranscript('');
+
+    setSegments((prev) => [
+      ...prev,
+      {
+        part: 'Part 2: Rounding-off Question',
+        question: content.part2.roundingOff[currentQIndex] ?? '',
+        response: spokenText,
+        audioUrl,
+      },
+    ]);
+    setCurrentResponse('');
+
+    const nextIndex = currentQIndex + 1;
+    if (nextIndex < content.part2.roundingOff.length) {
+      setCurrentQIndex(nextIndex);
+      speakText(content.part2.roundingOff[nextIndex], () => {
+        startRecording();
+      });
+    } else {
+      startPart3('Thank you.');
+    }
   };
 
   const handleNextPart3Question = async () => {
@@ -595,7 +642,7 @@ function SpeakingExamContent() {
     const audioUrl = await stopRecording();
     const spokenText = getCombinedSpokenTranscript();
     setInterimTranscript('');
-    const currentQText = content.part3.questions[currentQIndex];
+    const currentQText = content.part3.turns[currentQIndex]?.text ?? '';
 
     const newSegment: SpokenSegment = {
       part: 'Part 3: Two-way Discussion',
@@ -608,10 +655,9 @@ function SpeakingExamContent() {
     setCurrentResponse('');
 
     const nextIndex = currentQIndex + 1;
-    if (nextIndex < content.part3.questions.length) {
+    if (nextIndex < content.part3.turns.length) {
       setCurrentQIndex(nextIndex);
-      const nextQText = content.part3.questions[nextIndex];
-      speakText(nextQText, () => {
+      speakText(turnSpeech(content.part3.turns[nextIndex]), () => {
         startRecording();
       });
     } else {
@@ -717,6 +763,31 @@ function SpeakingExamContent() {
   }
 
   const stageIndex = getPhaseStageIndex(phase);
+
+  /** The question-and-answer screen shared by Part 1, the Part 2 rounding-off questions and Part 3. */
+  const qaView =
+    phase === 'PART_1'
+      ? {
+          label: 'Part 1',
+          turns: content.part1.turns,
+          hint: 'Answer in two to four natural sentences: answer, then add a reason or example.',
+          finishLabel: 'Proceed to Part 2',
+        }
+      : phase === 'PART_2_ROUNDING'
+        ? {
+            label: 'Part 2 · Rounding-off',
+            turns: content.part2.roundingOff.map((text): SpeakingTurn => ({ text, topic: content.part2.topic })),
+            hint: 'A short answer of one or two sentences is enough here.',
+            finishLabel: 'Proceed to Part 3',
+          }
+        : phase === 'PART_3'
+          ? {
+              label: 'Part 3',
+              turns: content.part3.turns,
+              hint: 'Give a clear view, explain why, and support it with an example or a comparison.',
+              finishLabel: 'Complete Speaking Exam',
+            }
+          : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -894,17 +965,20 @@ function SpeakingExamContent() {
           </div>
         )}
 
-        {/* ================= 2. PART 1: INTERVIEW ================= */}
-        {phase === 'PART_1' && (
+        {/* ======= 2. QUESTION TURNS: PART 1, PART 2 ROUNDING-OFF, PART 3 ======= */}
+        {qaView && (
           <div className="flex flex-1 flex-col justify-between space-y-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
-                  Part 1 · Question {currentQIndex + 1} of {content.part1.questions.length}
+                  {qaView.label} · Question {currentQIndex + 1} of {qaView.turns.length}
                 </Badge>
-                <span className="text-xs text-muted-foreground">
-                  Topic: <span className="font-medium text-foreground">{content.part1.topic}</span>
-                </span>
+                {qaView.turns[currentQIndex]?.topic && (
+                  <span className="text-xs text-muted-foreground">
+                    {qaView.turns[currentQIndex]?.followUp ? 'Follow-up · ' : ''}Topic:{' '}
+                    <span className="font-medium text-foreground">{qaView.turns[currentQIndex]?.topic}</span>
+                  </span>
+                )}
               </div>
 
               <Card>
@@ -918,7 +992,7 @@ function SpeakingExamContent() {
                         Examiner Question
                       </span>
                       <h2 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground leading-snug">
-                        &ldquo;{content.part1.questions[currentQIndex]}&rdquo;
+                        &ldquo;{qaView.turns[currentQIndex]?.text}&rdquo;
                       </h2>
                     </div>
                   </div>
@@ -928,7 +1002,7 @@ function SpeakingExamContent() {
                       type="button"
                       variant="ghost"
                       size="xs"
-                      onClick={() => speakText(content.part1.questions[currentQIndex])}
+                      onClick={() => speakText(qaView.turns[currentQIndex]?.text ?? '')}
                       className="gap-1.5"
                     >
                       <Volume2 className="h-3.5 w-3.5" />
@@ -978,18 +1052,20 @@ function SpeakingExamContent() {
 
             <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
               <span className="text-xs text-muted-foreground">
-                Aim for 3–4 full, natural sentences per Part 1 question.
+                {qaView.hint}
               </span>
 
               <Button
                 type="button"
-                onClick={handleNextPart1Question}
+                onClick={() => {
+                  if (phase === 'PART_1') void handleNextPart1Question();
+                  else if (phase === 'PART_2_ROUNDING') void handleNextRoundingOff();
+                  else void handleNextPart3Question();
+                }}
                 className="w-full sm:w-auto gap-1.5"
               >
                 <span>
-                  {currentQIndex + 1 < content.part1.questions.length
-                    ? 'Next Question'
-                    : 'Proceed to Part 2'}
+                  {currentQIndex + 1 < qaView.turns.length ? 'Next Question' : qaView.finishLabel}
                 </span>
                 <ChevronRight className="w-4 h-4" />
               </Button>
@@ -1166,110 +1242,7 @@ function SpeakingExamContent() {
                 onClick={handleFinishPart2}
                 className="w-full sm:w-auto gap-1.5"
               >
-                <span>Done Speaking (Advance to Part 3)</span>
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* ================= 5. PART 3: DISCUSSION ================= */}
-        {phase === 'PART_3' && (
-          <div className="flex flex-1 flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant="outline" className="font-mono uppercase tracking-wider text-[11px]">
-                  Part 3 · Question {currentQIndex + 1} of {content.part3.questions.length}
-                </Badge>
-                <span className="text-xs text-muted-foreground">
-                  Topic: <span className="font-medium text-foreground">{content.part3.topic}</span>
-                </span>
-              </div>
-
-              <Card>
-                <CardContent className="space-y-4 p-6 sm:p-8">
-                  <div className="flex items-start gap-3.5">
-                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
-                      <Volume2 className="h-4 w-4" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Examiner Discussion Prompt
-                      </span>
-                      <h2 className="text-lg sm:text-xl md:text-2xl font-semibold tracking-tight text-foreground leading-snug">
-                        &ldquo;{content.part3.questions[currentQIndex]}&rdquo;
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => speakText(content.part3.questions[currentQIndex])}
-                      className="gap-1.5"
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>Repeat Question</span>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-surface">
-                <CardContent className="flex min-h-[168px] flex-col space-y-3 p-5">
-                  <div className="flex items-center justify-between border-b border-border pb-2.5 text-xs">
-                    <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Candidate Live Transcript
-                    </span>
-                    {isMicActive && (
-                      <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                        Listening...
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex-1 text-sm sm:text-base leading-relaxed text-foreground">
-                    {!isSpeechSupported ? (
-                      <textarea
-                        rows={4}
-                        value={currentResponse}
-                        onChange={(e) => setCurrentResponse(e.target.value)}
-                        placeholder="Type your Part 3 response here..."
-                        className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                      />
-                    ) : currentResponse ? (
-                      <span>{currentResponse}</span>
-                    ) : (
-                      <span className="italic text-muted-foreground">
-                        Start speaking your analytical answer...
-                      </span>
-                    )}
-                    {interimTranscript && (
-                      <span className="italic text-muted-foreground"> {interimTranscript}</span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
-              <span className="text-xs text-muted-foreground">
-                Provide reasoned arguments and real-world examples.
-              </span>
-
-              <Button
-                type="button"
-                onClick={handleNextPart3Question}
-                className="w-full sm:w-auto gap-1.5"
-              >
-                <span>
-                  {currentQIndex + 1 < content.part3.questions.length
-                    ? 'Next Question'
-                    : 'Complete Speaking Exam'}
-                </span>
+                <span>Done Speaking</span>
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>

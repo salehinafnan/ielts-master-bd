@@ -1,0 +1,71 @@
+{
+  "id": "b2222222-2222-2222-2222-222222222225",
+  "title": "Academic Writing Mock Test 4",
+  "testCategory": "full_mock",
+  "moduleType": "writing",
+  "isPremium": true,
+  "audioUrl": null,
+  "content": {
+    "tasks": [
+      {
+        "taskNumber": 1,
+        "type": "table",
+        "promptText": "The table below shows the average number of minutes per day that people in four age groups in one country spent on five activities in 2023.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nWrite at least 150 words.",
+        "visual": {
+          "kind": "table",
+          "title": "Average time spent on activities (minutes per day), 2023",
+          "columns": [
+            "Activity",
+            "16–24",
+            "25–44",
+            "45–64",
+            "65 and over"
+          ],
+          "rows": [
+            [
+              "Paid work",
+              "190",
+              "310",
+              "285",
+              "25"
+            ],
+            [
+              "Housework",
+              "45",
+              "110",
+              "125",
+              "150"
+            ],
+            [
+              "Watching TV",
+              "70",
+              "95",
+              "140",
+              "230"
+            ],
+            [
+              "Using social media",
+              "165",
+              "85",
+              "45",
+              "15"
+            ],
+            [
+              "Exercise",
+              "40",
+              "25",
+              "30",
+              "35"
+            ]
+          ]
+        }
+      },
+      {
+        "taskNumber": 2,
+        "type": "essay",
+        "essayType": "advantages_disadvantages",
+        "promptText": "Write about the following topic:\n\nMore and more people now work from home for some or all of the week instead of travelling to an office.\n\nDo the advantages of this development outweigh the disadvantages?\n\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\n\nWrite at least 250 words."
+      }
+    ]
+  }
+}

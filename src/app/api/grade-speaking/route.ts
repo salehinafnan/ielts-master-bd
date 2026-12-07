@@ -53,7 +53,8 @@ The transcript comes from automatic speech recognition and may contain recogniti
 
 const MAX_TURNS = 25;
 const MAX_TOTAL_TRANSCRIPT_CHARS = 20_000;
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Any UUID Postgres accepts: the seeded test ids (e.g. b2222222-…) are not RFC 4122 versions.
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const COMMON_FILLER_WORDS = [
   'um',
