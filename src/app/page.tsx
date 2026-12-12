@@ -17,6 +17,7 @@ import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { HomeMobileMenu, type HomeAuthSummary } from '@/components/home/HomeNavControls';
 import { HeroShowcaseTabs } from '@/components/home/HeroShowcaseTabs';
+import { TextReveal } from '@/components/motion/TextReveal';
 import { getServerUserAndProfile } from '@/lib/server-auth';
 import { getEffectiveTierAt } from '@/lib/subscription';
 import { cn } from 'cn';
@@ -336,7 +337,7 @@ export default function Home() {
 
           <div className="relative mx-auto max-w-6xl px-4 pt-16 pb-14 sm:px-6 sm:pt-24 sm:pb-20">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-2xs">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-2xs animate-fade-up">
                 <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                 <span>Inspera CD-IELTS Fidelity</span>
                 <span className="text-border">·</span>
@@ -344,18 +345,25 @@ export default function Home() {
               </div>
 
               <h1 className="mt-6 text-4xl font-semibold tracking-[-0.035em] leading-[1.08] text-foreground sm:text-6xl">
-                Master the CD-IELTS Exam With Authentic Precision
+                <TextReveal text="Master the CD-IELTS Exam With Authentic Precision" delay={80} />
               </h1>
 
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              <p
+                className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg animate-fade-up"
+                style={{ '--i': 9 } as React.CSSProperties}
+              >
                 Practice inside a 1:1 British Council &amp; IDP computer-delivered simulator, eliminate Bangla L1 grammar and acoustic blindspots, and benchmark essays against examiner bands.
               </p>
 
-              <Suspense fallback={<HeroSignedOutCta />}>
-                <HeroAuthCta />
-              </Suspense>
+              <div className="animate-fade-up" style={{ '--i': 11 } as React.CSSProperties}>
+                <Suspense fallback={<HeroSignedOutCta />}>
+                  <HeroAuthCta />
+                </Suspense>
+              </div>
 
-              <p className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+              <p
+                style={{ '--i': 13 } as React.CSSProperties}
+                className="animate-fade-up mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                 <Monitor className="size-3.5" />
                 <span>Recommended on desktop or laptop for 1:1 split-pane exam timing.</span>
               </p>
@@ -383,14 +391,14 @@ export default function Home() {
               return (
                 <div
                   key={card.index}
-                  className="flex flex-col justify-between gap-6 bg-background p-6 transition-colors hover:bg-surface/60"
+                  className="group/more flex flex-col justify-between gap-6 bg-background p-6 transition-colors duration-200 hover:bg-surface/60"
                 >
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {card.index}
                       </span>
-                      <Icon className="size-4 text-muted-foreground" />
+                      <Icon className="size-4 text-muted-foreground transition-[color,transform] duration-300 ease-out-strong group-hover/more:-translate-y-0.5 group-hover/more:text-foreground" />
                     </div>
                     <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
                       {card.title}
@@ -402,7 +410,7 @@ export default function Home() {
 
                   <Link
                     href={card.href}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline underline-offset-4"
+                    className="link-more w-fit text-xs font-medium text-foreground"
                   >
                     <span>{card.cta}</span>
                     <ArrowUpRight className="size-3.5" />

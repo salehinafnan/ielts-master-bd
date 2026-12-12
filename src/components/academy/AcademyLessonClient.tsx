@@ -10,6 +10,8 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { appToast } from '@/components/ui/toast';
+import { burstConfetti } from '@/components/motion/confetti';
+import { shake } from '@/lib/motion';
 import { cn } from 'cn';
 import {
   ArrowLeft,
@@ -64,6 +66,18 @@ export function AcademyLessonClient({
   const scorePercent =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 100;
   const passedGate = quizSubmitted && scorePercent >= lesson.masteryGate.passingScorePercent;
+
+  const gateResultRef = React.useRef<HTMLDivElement>(null);
+
+  // Celebrate a pass, shake a miss — once per submission.
+  React.useEffect(() => {
+    if (!quizSubmitted) return;
+    const el = gateResultRef.current;
+    if (!passedGate) return shake(el);
+    const r = el?.getBoundingClientRect();
+    burstConfetti(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizSubmitted]);
 
   const handleGradeMasteryGate = () => {
     if (Object.keys(selectedAnswers).length < totalQuestions) {
@@ -505,8 +519,10 @@ export function AcademyLessonClient({
                 </Button>
               ) : (
                 <div
+                  ref={gateResultRef}
+                  role="status"
                   className={cn(
-                    'p-5 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-4',
+                    'p-5 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-up',
                     passedGate
                       ? 'border-emerald-500/30 bg-emerald-500/10'
                       : 'border-rose-500/30 bg-rose-500/10'

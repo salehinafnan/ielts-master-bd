@@ -8,6 +8,9 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { IconSwap } from '@/components/motion/IconSwap';
+import { TextSwap } from '@/components/motion/TextSwap';
+import { useShakingError } from '@/components/motion/useShakeOnError';
 import { createClient } from '@/lib/supabase/client';
 
 function GoogleMark() {
@@ -43,7 +46,7 @@ function LoginFormContent() {
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(searchParams.get('error'));
+  const [error, setError, errorRef] = useShakingError(searchParams.get('error'));
   const [loading, setLoading] = React.useState(false);
   const [googleLoading, setGoogleLoading] = React.useState(false);
 
@@ -141,6 +144,7 @@ function LoginFormContent() {
             <CardContent className="p-6">
               {error && (
                 <div
+                  ref={errorRef}
                   role="alert"
                   className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-400"
                 >
@@ -224,11 +228,11 @@ function LoginFormContent() {
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                     >
-                      {showPassword ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
+                      <IconSwap
+                        active={showPassword}
+                        on={<EyeOff className="size-4" />}
+                        off={<Eye className="size-4" />}
+                      />
                     </button>
                   </div>
                 </div>
@@ -240,7 +244,7 @@ function LoginFormContent() {
                   disabled={loading || googleLoading}
                   className="h-10 w-full"
                 >
-                  Sign In
+                  <TextSwap>{loading ? 'Signing in…' : 'Sign In'}</TextSwap>
                 </Button>
               </form>
             </CardContent>

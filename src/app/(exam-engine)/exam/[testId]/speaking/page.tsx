@@ -33,6 +33,7 @@ import {
   BookOpen,
   ExternalLink,
 } from 'lucide-react';
+import { ShimmerText } from '@/components/motion/ShimmerText';
 
 type SpeakingPhase =
   | 'INTRO'
@@ -1278,9 +1279,11 @@ function SpeakingExamContent() {
                       className="w-full sm:w-auto shrink-0 gap-2"
                     >
                       {!isGrading && <Sparkles className="h-4 w-4" />}
-                      <span>
-                        {isGrading ? 'Evaluating Band Score...' : 'Get Instant AI Feedback'}
-                      </span>
+                      {isGrading ? (
+                        <ShimmerText>Evaluating Band Score…</ShimmerText>
+                      ) : (
+                        <span>Get Instant AI Feedback</span>
+                      )}
                     </Button>
                   </CardContent>
                 </Card>

@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Loader2 } from 'lucide-react';
+import { CatalogSkeleton } from '@/components/motion/PageSkeletons';
 import { getServerUserAndProfile } from '@/lib/server-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getEffectiveTierAt } from '@/lib/subscription';
@@ -79,12 +79,12 @@ export default function TestsCatalogPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <CatalogSkeleton label="Loading mock tests…" />
       }
     >
-      <TestsCatalogServer />
+      <div className="animate-reveal">
+        <TestsCatalogServer />
+      </div>
     </Suspense>
   );
 }

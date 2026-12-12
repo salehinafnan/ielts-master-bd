@@ -21,6 +21,7 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
+import { ShimmerText } from '@/components/motion/ShimmerText';
 
 const CAMBRIDGE_BOOKS = [19, 18, 17, 16, 15];
 const CAMBRIDGE_TESTS = [1, 2, 3, 4];
@@ -375,7 +376,11 @@ export default function CambridgeGraderPage() {
               className="w-full sm:w-auto gap-2"
             >
               {!isSubmitting && <Sparkles className="h-4 w-4" />}
-              <span>{isSubmitting ? 'Grading Answers...' : 'Grade & Analyze Performance'}</span>
+              {isSubmitting ? (
+                <ShimmerText>Grading Answers…</ShimmerText>
+              ) : (
+                <span>Grade &amp; Analyze Performance</span>
+              )}
             </Button>
           </div>
         </CardContent>

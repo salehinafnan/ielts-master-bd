@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Select,
@@ -838,21 +839,15 @@ export function AdminClient({
 
                   <div className="sm:pt-5">
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={isPremium}
-                        onChange={(e) => setIsPremium(e.target.checked)}
-                        className="h-4 w-4 rounded border-input accent-foreground"
-                      />
+                      <Checkbox checked={isPremium} onCheckedChange={setIsPremium} />
                       <span>Require Pro Subscription</span>
                     </label>
                     {testCategory === 'cambridge_companion' && (
                       <label className="mt-2 flex cursor-pointer items-start gap-2 text-xs font-medium text-foreground">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={answerKeyVerified}
-                          onChange={(e) => setAnswerKeyVerified(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 rounded border-input accent-foreground"
+                          onCheckedChange={setAnswerKeyVerified}
+                          className="mt-0.5"
                         />
                         <span>
                           I checked every answer against the printed book. Unchecked keys are

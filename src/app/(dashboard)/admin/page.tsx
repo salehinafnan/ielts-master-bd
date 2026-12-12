@@ -1,7 +1,8 @@
 import React, { Suspense } from 'react';
+import { FormSkeleton } from '@/components/motion/PageSkeletons';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Loader2, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getServerUserAndProfile } from '@/lib/server-auth';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -127,12 +128,12 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <FormSkeleton label="Loading admin portal…" />
       }
     >
-      <AdminServer />
+      <div className="animate-reveal">
+        <AdminServer />
+      </div>
     </Suspense>
   );
 }

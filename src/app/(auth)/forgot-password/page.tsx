@@ -8,6 +8,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useShakingError } from '@/components/motion/useShakeOnError';
 import { isValidEmail } from '@/lib/password-strength';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from 'cn';
@@ -19,7 +20,7 @@ function ForgotPasswordContent() {
   const initialEmail = searchParams.get('email') || '';
 
   const [email, setEmail] = React.useState(initialEmail);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError, errorRef] = useShakingError();
   const [loading, setLoading] = React.useState(false);
 
   const [sentEmail, setSentEmail] = React.useState<string | null>(null);
@@ -173,6 +174,7 @@ function ForgotPasswordContent() {
               <CardContent className="p-6">
                 {error && (
                   <div
+                    ref={errorRef}
                     role="alert"
                     aria-live="assertive"
                     className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-400"

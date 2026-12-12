@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import type { AIWritingEvaluation, AISpeakingEvaluation, ReadingVariant } from '@/lib/types';
 import { getMinimumRawForObjectiveBand, roundIeltsBand } from '@/lib/ielts-scoring';
@@ -13,6 +13,9 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { NumberPop } from '@/components/motion/NumberPop';
+import { burstConfetti } from '@/components/motion/confetti';
+import { DEFAULT_TARGET_BAND, normalizeTargetBand } from '@/lib/ielts-metrics';
 import {
   Award,
   CheckCircle2,
@@ -90,6 +93,28 @@ export function ExamResultsClient({
   };
 
   const band = roundIeltsBand(Number(attempt.band_score || 0));
+  const bandRef = useRef<HTMLDivElement>(null);
+
+  // One celebratory burst the first time a result meets the student's target band.
+  useEffect(() => {
+    if (answerKeyWithdrawn || attempt.band_score === null) return;
+    try {
+      const key = `ielts-celebrated:${attempt.id}`;
+      if (window.localStorage.getItem(key)) return;
+      const target = normalizeTargetBand(
+        window.localStorage.getItem('ielts-target-band') ?? DEFAULT_TARGET_BAND
+      );
+      if (band < target) return;
+      const t = window.setTimeout(() => {
+        window.localStorage.setItem(key, '1');
+        const r = bandRef.current?.getBoundingClientRect();
+        burstConfetti(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined);
+      }, 450);
+      return () => window.clearTimeout(t);
+    } catch {
+      // storage unavailable: skip the celebration
+    }
+  }, [attempt.id, attempt.band_score, band, answerKeyWithdrawn]);
   const isObjective = attempt.module_type === 'reading' || attempt.module_type === 'listening';
   const nextObjBand = band < 9.0 ? Math.round(Math.min(9.0, band + 0.5) * 10) / 10 : null;
   const nextObjRaw =
@@ -216,14 +241,17 @@ export function ExamResultsClient({
 
             <div className="flex items-stretch gap-3 shrink-0">
               <div
+                ref={bandRef}
                 className={`flex min-w-[120px] flex-col items-center justify-center rounded-xl border px-5 py-4 ${bandToneClass}`}
               >
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider opacity-80">
                   Band Score
                 </span>
-                <span className="mt-1 font-mono tabular-nums text-4xl sm:text-5xl font-semibold tracking-tight">
-                  {band.toFixed(1)}
-                </span>
+                <NumberPop
+                  value={band.toFixed(1)}
+                  delay={150}
+                  className="mt-1 font-mono text-4xl sm:text-5xl font-semibold tracking-tight"
+                />
               </div>
 
               {attempt.raw_score !== null && attempt.raw_score !== undefined && (
@@ -232,7 +260,7 @@ export function ExamResultsClient({
                     Raw Score
                   </span>
                   <span className="mt-1 font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight text-foreground print:text-black">
-                    {attempt.raw_score}
+                    <NumberPop value={attempt.raw_score} delay={300} />
                     <span className="text-sm font-normal text-muted-foreground">
                       /{reviewItems.length || 40}
                     </span>
