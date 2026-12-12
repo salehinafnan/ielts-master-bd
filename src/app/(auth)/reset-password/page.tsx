@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
 import {
   ConfirmPasswordFeedback,
   PasswordField,
@@ -14,6 +14,8 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { SuccessCheck } from '@/components/motion/SuccessCheck';
+import { useShakingError } from '@/components/motion/useShakeOnError';
 import {
   evaluateConfirmPassword,
   evaluatePasswordStrength,
@@ -49,7 +51,7 @@ function ResetPasswordContent() {
   const [confirmTouched, setConfirmTouched] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
   const [capsLockOn, setCapsLockOn] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const [formError, setFormError, errorRef] = useShakingError();
   const [errorField, setErrorField] = React.useState<'password' | 'confirmPassword' | null>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -297,10 +299,10 @@ function ResetPasswordContent() {
         )}
 
         {status === 'success' && (
-          <Card className="w-full max-w-[420px] shadow-xs">
+          <Card className="w-full max-w-[420px] shadow-xs animate-fade-up">
             <CardContent className="p-7 text-center">
               <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="size-5" />
+                <SuccessCheck className="size-6" />
               </div>
               <h1 className="text-lg font-semibold tracking-tight text-foreground">
                 Password updated
@@ -356,6 +358,7 @@ function ResetPasswordContent() {
               <CardContent className="p-6">
                 {formError && (
                   <div
+                    ref={errorRef}
                     role="alert"
                     aria-live="assertive"
                     className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-400"

@@ -16,13 +16,13 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-sm text-foreground transition-colors outline-none cursor-pointer hover:bg-surface focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
+        'group/select inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-sm text-foreground transition-colors outline-none cursor-pointer hover:bg-surface focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
     >
       <span className="truncate">{children}</span>
-      <SelectPrimitive.Icon className="text-muted-foreground shrink-0">
+      <SelectPrimitive.Icon className="text-muted-foreground shrink-0 transition-transform duration-200 ease-out-strong group-data-[popup-open]/select:rotate-180">
         <ChevronDown className="h-3.5 w-3.5" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
@@ -38,11 +38,11 @@ function SelectContent({
 }: React.ComponentProps<typeof SelectPrimitive.Popup>) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Positioner sideOffset={6} className="z-50">
+      <SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="z-50">
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            'min-w-[var(--anchor-width)] max-h-72 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none animate-in fade-in-0 zoom-in-95 duration-100',
+            'min-w-[var(--anchor-width)] max-h-72 overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none popup-morph',
             className
           )}
           {...props}

@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { IconSwap } from '@/components/motion/IconSwap';
 import {
   type ConfirmPasswordState,
   type PasswordStrengthResult,
@@ -136,7 +137,11 @@ export function PasswordField({
           aria-pressed={visible}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:pointer-events-none"
         >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          <IconSwap
+            active={visible}
+            on={<EyeOff className="size-4" />}
+            off={<Eye className="size-4" />}
+          />
         </button>
       </div>
     </div>
@@ -199,7 +204,7 @@ export function PasswordStrengthMeter({
             <div
               key={segment}
               className={cn(
-                'h-1.5 rounded-full transition-colors duration-200',
+                'h-1.5 rounded-full transition-colors duration-300 ease-out-strong',
                 active ? STRENGTH_BAR_COLOR[strength.score] : 'bg-muted'
               )}
             />
@@ -216,11 +221,12 @@ export function PasswordStrengthMeter({
               req.met ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
             )}
           >
-            {req.met ? (
-              <Check className="size-3 shrink-0" />
-            ) : (
-              <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/45 mx-[3px]" />
-            )}
+            <IconSwap
+              active={req.met}
+              className="size-3 shrink-0"
+              on={<Check className="size-3" />}
+              off={<span className="size-1.5 rounded-full bg-muted-foreground/45" />}
+            />
             <span>{req.label}</span>
           </li>
         ))}

@@ -33,6 +33,10 @@ import {
   Copy,
   Lock,
 } from 'lucide-react';
+import { IconSwap } from '@/components/motion/IconSwap';
+import { SuccessCheck } from '@/components/motion/SuccessCheck';
+import { TextSwap } from '@/components/motion/TextSwap';
+import { useShakingError } from '@/components/motion/useShakeOnError';
 
 const PLANS: PricingPlanConfig[] = [
   PLAN_CATALOG.crash_7d,
@@ -77,7 +81,7 @@ export function PricingClient({
   const [senderPhone, setSenderPhone] = useState('');
   const [trxId, setTrxId] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg, errorRef] = useShakingError();
   const [isSuccess, setIsSuccess] = useState(false);
   const [copiedNumber, setCopiedNumber] = useState(false);
 
@@ -130,7 +134,7 @@ export function PricingClient({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedPlan, submitting]);
+  }, [selectedPlan, submitting, setErrorMsg]);
 
   const handleOpenModal = (plan: PricingPlanConfig) => {
     const evaluation = planEvaluations[plan.id];
@@ -525,12 +529,12 @@ export function PricingClient({
           role="dialog"
           aria-modal="true"
           aria-labelledby="checkout-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) handleCloseModal();
           }}
         >
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg animate-scale-in">
             {!submitting && (
               <button
                 type="button"
@@ -646,17 +650,12 @@ export function PricingClient({
                       onClick={handleCopyMerchantNumber}
                       className="shrink-0 gap-1.5"
                     >
-                      {copiedNumber ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Copy</span>
-                        </>
-                      )}
+                      <IconSwap
+                        active={copiedNumber}
+                        on={<Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
+                        off={<Copy className="h-3 w-3" />}
+                      />
+                      <TextSwap>{copiedNumber ? 'Copied' : 'Copy'}</TextSwap>
                     </Button>
                   </div>
 
@@ -681,7 +680,10 @@ export function PricingClient({
                 {/* Submission Form */}
                 <form onSubmit={handleSubmitPayment} className="space-y-4">
                   {errorMsg && (
-                    <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
+                    <div
+                      ref={errorRef}
+                      role="alert"
+                      className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>{errorMsg}</span>
                     </div>
@@ -765,15 +767,15 @@ export function PricingClient({
                     disabled={submitting}
                     className="w-full gap-1.5"
                   >
-                    <span>{submitting ? 'Submitting Payment...' : 'Submit Payment Request'}</span>
+                    <TextSwap>{submitting ? 'Submitting Payment…' : 'Submit Payment Request'}</TextSwap>
                     {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
                   </Button>
                 </form>
               </div>
             ) : (
-              <div className="space-y-5 py-4 text-center">
+              <div className="space-y-5 py-4 text-center animate-fade-up">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-6 w-6" />
+                  <SuccessCheck className="h-7 w-7" />
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-lg font-semibold text-foreground">

@@ -52,6 +52,7 @@ import {
   Edit3,
   Lightbulb,
 } from 'lucide-react';
+import { ShimmerText } from '@/components/motion/ShimmerText';
 
 interface WritingPromptData {
   task1: {
@@ -316,7 +317,7 @@ const WritingEditorPane = React.memo(function WritingEditorPane({
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Grading with Examiner AI...</span>
+                <ShimmerText>Grading with Examiner AI…</ShimmerText>
               </>
             ) : (
               <>

@@ -7,11 +7,12 @@ import { useAcademyStore, useAcademyHydrated } from '@/store/useAcademyStore';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import { NumberPop } from '@/components/motion/NumberPop';
+import { SuccessCheck } from '@/components/motion/SuccessCheck';
 import {
   Flame,
   Trophy,
   Lock,
-  CheckCircle2,
   Play,
   Clock,
   Sparkles,
@@ -61,12 +62,18 @@ export function AcademyCatalogClient({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-amber-700 dark:text-amber-300">
             <Flame className="h-3.5 w-3.5 fill-current" />
-            <span>{streakDays}-Day Streak</span>
+            <span className="inline-flex">
+              <NumberPop value={streakDays} />
+              -Day Streak
+            </span>
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-foreground">
             <Trophy className="h-3.5 w-3.5 text-amber-500" />
-            <span>{xp} XP</span>
+            <span className="inline-flex gap-1">
+              <NumberPop value={xp} />
+              XP
+            </span>
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-muted-foreground">
@@ -91,12 +98,13 @@ export function AcademyCatalogClient({
           return (
             <Card
               key={lesson.id}
+              style={{ '--i': idx } as React.CSSProperties}
               className={
                 isCompleted
-                  ? 'p-5 sm:p-6 bg-card border-border transition-colors'
+                  ? 'p-5 sm:p-6 bg-card border-border transition-colors animate-fade-up'
                   : isUnlocked
-                    ? 'p-5 sm:p-6 bg-card border-foreground/25 transition-colors'
-                    : 'p-5 sm:p-6 bg-surface border-border opacity-75'
+                    ? 'p-5 sm:p-6 bg-card border-foreground/25 transition-colors animate-fade-up'
+                    : 'p-5 sm:p-6 bg-surface border-border opacity-75 animate-fade-up'
               }
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -130,7 +138,7 @@ export function AcademyCatalogClient({
                   {isCompleted ? (
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <Badge variant="success" className="h-8 px-3 font-mono tabular-nums">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <SuccessCheck className="h-3.5 w-3.5" />
                         <span>Passed ({score ?? 100}%)</span>
                       </Badge>
                       <Link

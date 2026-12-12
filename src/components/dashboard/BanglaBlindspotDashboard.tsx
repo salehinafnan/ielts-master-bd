@@ -8,6 +8,7 @@ import { StudentPerformanceMetrics } from '@/lib/ielts-metrics';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
+import { NumberPop } from '@/components/motion/NumberPop';
 import {
   Flame,
   Trophy,
@@ -82,7 +83,7 @@ export default function BanglaBlindspotDashboard({
           <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <span className="font-mono text-[9px] uppercase tracking-wider opacity-75">Band</span>
             <span className="font-mono text-2xl font-semibold tabular-nums leading-none mt-0.5">
-              {currentOverallBand !== null ? currentOverallBand.toFixed(1) : '—'}
+              <NumberPop value={currentOverallBand !== null ? currentOverallBand.toFixed(1) : '—'} />
             </span>
           </div>
           <div className="space-y-1 text-xs text-muted-foreground min-w-0">
@@ -104,7 +105,7 @@ export default function BanglaBlindspotDashboard({
           <span className="text-muted-foreground">Next 15-min Sprint</span>
           <Link
             href={`/academy/${nextLesson.id}`}
-            className="font-medium text-foreground hover:underline inline-flex items-center gap-1"
+            className="link-more font-medium text-foreground"
           >
             <span>Lesson {nextLesson.code}</span>
             <ArrowRight className="w-3.5 h-3.5" />

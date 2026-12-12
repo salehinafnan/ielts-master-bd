@@ -20,6 +20,7 @@ import { cn } from 'cn';
 import { useExamStore } from '@/store/useExamStore';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { IconSwap } from '@/components/motion/IconSwap';
 import {
   DashboardProfileOverrideProvider,
   SidebarSlotProvider,
@@ -242,7 +243,7 @@ export function DashboardShellClient({
         {/* Desktop Collapsible Sidebar */}
         <aside
           className={cn(
-            'hidden md:block shrink-0 border-r border-border bg-surface transition-[width] duration-200 ease-out',
+            'hidden md:block shrink-0 border-r border-border bg-surface transition-[width] duration-300 ease-out-strong',
             isCollapsed ? 'w-16' : 'w-60'
           )}
         >
@@ -250,18 +251,21 @@ export function DashboardShellClient({
         </aside>
 
         {/* Mobile Backdrop */}
-        {mobileOpen && (
-          <div
-            className="fixed inset-0 z-40 bg-background/80 backdrop-blur-xs md:hidden"
-            onClick={() => setMobileOpen(false)}
-          />
-        )}
+        <div
+          aria-hidden="true"
+          className={cn(
+            'fixed inset-0 z-40 bg-background/80 backdrop-blur-xs transition-opacity duration-200 ease-out-strong md:hidden',
+            mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          )}
+          onClick={() => setMobileOpen(false)}
+        />
 
         {/* Mobile Slide-Over Drawer */}
         <div
           aria-hidden={!mobileOpen}
+          inert={!mobileOpen}
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-surface overscroll-contain transition-transform duration-200 ease-out md:hidden',
+            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-surface overscroll-contain transition-transform duration-300 ease-out-strong md:hidden',
             mobileOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
           )}
         >
@@ -291,11 +295,11 @@ export function DashboardShellClient({
                 aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
-                {isCollapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
+                <IconSwap
+                  active={isCollapsed}
+                  on={<PanelLeftOpen className="h-4 w-4" />}
+                  off={<PanelLeftClose className="h-4 w-4" />}
+                />
               </button>
 
               <div className="md:hidden">

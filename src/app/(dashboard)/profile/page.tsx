@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
+import { FormSkeleton } from '@/components/motion/PageSkeletons';
 import { redirect } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getServerUserAndProfile } from '@/lib/server-auth';
 import {
@@ -70,15 +70,12 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Loading profile settings…</span>
-          </div>
-        </div>
+        <FormSkeleton label="Loading profile settings…" />
       }
     >
-      <ProfileServer />
+      <div className="animate-reveal">
+        <ProfileServer />
+      </div>
     </Suspense>
   );
 }

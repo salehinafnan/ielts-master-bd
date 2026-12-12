@@ -194,7 +194,7 @@ export function DashboardClient({
 
             <Link
               href="/tests"
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              className="link-more text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
               <span>All Tests</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -306,7 +306,7 @@ export function DashboardClient({
                           <tr
                             key={att.id}
                             onClick={() => router.push(resultUrl)}
-                            className="cursor-pointer hover:bg-surface transition-colors"
+                            className="group/more cursor-pointer hover:bg-surface transition-colors"
                           >
                             <td className="py-3.5 pl-5 whitespace-nowrap font-mono text-xs text-muted-foreground">
                               <div className="flex items-center gap-1.5">
@@ -338,9 +338,10 @@ export function DashboardClient({
                               <Link
                                 href={resultUrl}
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline"
+                                className="link-more text-xs font-medium text-foreground"
                               >
-                                Analysis <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span>Analysis</span>
+                                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                               </Link>
                             </td>
                           </tr>

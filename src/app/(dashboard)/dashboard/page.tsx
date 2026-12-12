@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
+import { DashboardSkeleton } from '@/components/motion/PageSkeletons';
 import { redirect } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getServerUserAndProfile } from '@/lib/server-auth';
@@ -107,12 +107,12 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-card">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <DashboardSkeleton />
       }
     >
-      <DashboardServer />
+      <div className="animate-reveal">
+        <DashboardServer />
+      </div>
     </Suspense>
   );
 }

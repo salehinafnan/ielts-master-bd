@@ -19,17 +19,26 @@ function Tabs({
 
 function TabsList({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex w-fit items-center gap-1 rounded-lg border border-border bg-surface p-1 text-muted-foreground',
+        'relative inline-flex w-fit items-center gap-1 rounded-lg border border-border bg-surface p-1 text-muted-foreground',
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      {/* Sliding active pill — morphs between tabs instead of jumping */}
+      <TabsPrimitive.Indicator
+        aria-hidden="true"
+        renderBeforeHydration
+        className="absolute left-[var(--active-tab-left)] top-[var(--active-tab-top)] z-0 h-[var(--active-tab-height)] w-[var(--active-tab-width)] rounded-md bg-background shadow-xs ring-1 ring-border transition-[left,top,width,height] duration-300 ease-out-strong motion-reduce:transition-none"
+      />
+    </TabsPrimitive.List>
   );
 }
 
@@ -41,7 +50,7 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-xs data-[active]:ring-1 data-[active]:ring-border hover:text-foreground',
+        'relative z-10 inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-[active]:text-foreground hover:text-foreground',
         className
       )}
       {...props}
@@ -56,7 +65,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={cn('outline-none', className)}
+      className={cn('outline-none animate-fade-up', className)}
       {...props}
     />
   );
